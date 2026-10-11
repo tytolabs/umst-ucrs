@@ -1,18 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Santosh Prabhu Shenbagamoorthy and Santhosh Shyamsundar
 // SPDX-License-Identifier: MIT
-//! FLEET-COMPOSER-ACCEL-L AC392 — UCRS gate honesty probe.
+//! UCRS sync-gate honesty probe — read-only census of thermodynamic gate conjuncts @ workspace HEAD.
 //!
-//! Read-only `umst-ucrs` thermodynamic sync gate witness @ workspace HEAD. Slot maps
-//! `392 % 12 == 8` → gate-conjunct cluster **I** (CD + Landauer budget + monotone sync).
-//! Band L slot (`AC369..=AC408`). Absorbs AC373 V-UCRS census + existing gate fixture
-//! drift tests without flipping `production_wired=true`, writing `umst-web/**`, or
-//! inventing GREEN close.
-//!
-//! Band L honest probe (`392 % 12 == 8`). Write-set isolated: `ucrs_gate_honesty.rs` only.
-//! composer-2.5 NOT fast · MASTER_RETICK: no · no GREEN invent.
-//!
-//! Receipt SSOT: `outputs/.tmp/COMPOSER_ACCEL2_AC392.md`.
-//! Fleet: `outputs/.tmp/FLEET_COMPOSER_ACCEL_L_2246.md` by ref.
+//! Exercises `gate_check`, Clausius–Duhem admissibility, gated sync monotonicity, Landauer budget
+//! wiring, and related deepen modules without flipping `production_wired=true` or inventing GREEN.
 
 use std::env;
 use std::fs;
@@ -21,8 +12,8 @@ use std::path::{Path, PathBuf};
 use umst_math::clausius_duhem_admissible;
 use umst_ucrs::gate::{gate_check, gated_sync, ClockThermState, GateVerdict};
 use umst_ucrs::gossip_mesh_census::{
-    ucrs_gossip_mesh_production_wired, uarcs_gossip_mesh_wire_hops_closed_count,
-    uarcs_gossip_mesh_wire_hops_honest, WIRE_HOPS_CLOSED_DEFAULT as GOSSIP_WIRE_HOPS_CLOSED,
+    uarcs_gossip_mesh_wire_hops_closed_count, uarcs_gossip_mesh_wire_hops_honest,
+    ucrs_gossip_mesh_production_wired, WIRE_HOPS_CLOSED_DEFAULT as GOSSIP_WIRE_HOPS_CLOSED,
 };
 use umst_ucrs::landauer::{desync_energy, landauer_cost};
 use umst_ucrs::landauer_adopt::{
@@ -41,27 +32,6 @@ use umst_ucrs::uarcs_a7_4_policy_wire::{
 /// Honest adoption tier — mirrors UCRS gate census posture.
 pub const POSTURE_TAG: &str = "honest-gate-census-only";
 
-/// FLEET-COMPOSER-ACCEL-L parent fleet id (Band L · AC369..=AC408).
-pub const FLEET_PARENT: &str = "FLEET-COMPOSER-ACCEL-L";
-
-/// AC392 agent job id.
-pub const JOB_ID: &str = "FLEET-COMPOSER-ACCEL-L-AC392-UCRS-GATE-HONESTY";
-
-/// AC392 receipt path — SSOT for this pass.
-pub const RECEIPT_PATH: &str = "outputs/.tmp/COMPOSER_ACCEL2_AC392.md";
-
-/// Band-L slot floor (AC369 capstone).
-pub const BAND_L_SLOT_FLOOR: u16 = 369;
-
-/// Band-L slot ceiling (AC408).
-pub const BAND_L_SLOT_CEILING: u16 = 408;
-
-/// Slot cycle remainder — `392 % 12 == 8`.
-pub const SLOT_CYCLE_REMAINDER: u8 = 8;
-
-/// Target gate-conjunct cluster letter — maps remainder 8 → cluster **I**.
-pub const TARGET_CLUSTER: char = 'I';
-
 /// Honest verify posture — census probe only; no substrate GREEN invent.
 pub const VERIFY_POSTURE: &str = "CENSUS_ONLY";
 
@@ -75,10 +45,8 @@ pub const GATE_AUTHORITY: &str = "umst-ucrs/Rust/src/gate.rs";
 pub const GATE_CD_FIXTURE_AUTHORITY: &str = "umst-ucrs/Rust/tests/gate_cd_drift_fixture.rs";
 
 /// Full conjunct drift fixture authority (read-only crosswalk).
-pub const GATE_FULL_FIXTURE_AUTHORITY: &str = "umst-ucrs/Rust/tests/gate_full_conjunct_drift_fixture.rs";
-
-/// Absorbed AC373 V-UCRS census receipt (read-only cite).
-pub const ABSORBED_AC373_RECEIPT: &str = "outputs/.tmp/COMPOSER_ACCEL2_AC373.md";
+pub const GATE_FULL_FIXTURE_AUTHORITY: &str =
+    "umst-ucrs/Rust/tests/gate_full_conjunct_drift_fixture.rs";
 
 /// UCRS consumer wire plan cross-ref (read-only cite).
 pub const UCRS_CONSUMER_WIRE_PLAN: &str = "docs/UCRS_CONSUMER_WIRE_PLAN.md";
@@ -92,7 +60,7 @@ pub struct UcrsGateWireHop {
     pub wired_default: bool,
 }
 
-/// UCRS sync-gate wire inventory @ AC392.
+/// UCRS sync-gate wire inventory.
 pub const UCRS_GATE_WIRE_HOPS: [UcrsGateWireHop; 4] = [
     UcrsGateWireHop {
         hop: 1,
@@ -123,24 +91,23 @@ pub const UCRS_GATE_WIRE_HOPS: [UcrsGateWireHop; 4] = [
 /// Open hop surface ids (honest residue).
 pub const UCRS_GATE_OPEN_HOP_SURFACES: [&'static str; 1] = ["p2p_daemon_production"];
 
-/// AC392 honest probe snapshot.
+/// Gate-conjunct cluster letter on the CD + Landauer + monotone map.
+pub const GATE_CONJUNCT_CLUSTER: char = 'I';
+
+/// Honest probe snapshot for the sync gate census.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct UcrsAc392Probe {
-    pub job_id: &'static str,
-    pub receipt_path: &'static str,
+pub struct UcrsGateHonestyProbe {
     pub cluster_letter: char,
     pub gate_wire_hops_closed: u8,
     pub gate_wire_hops_open: u8,
     pub production_wired: bool,
     pub master_retick_eligible: bool,
     pub verify_posture: &'static str,
-    pub band_l_floor: u16,
-    pub band_l_ceiling: u16,
 }
 
-/// AC392 census rollup for UCRS sync gate + deepen module fences.
+/// Census rollup for UCRS sync gate + deepen module fences.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct UcrsAc392Census {
+pub struct UcrsGateHonestyCensus {
     pub authority_present: bool,
     pub map_honest: bool,
     pub production_wired: bool,
@@ -148,7 +115,7 @@ pub struct UcrsAc392Census {
     pub master_retick_eligible: bool,
     pub cd_fixture_honest: bool,
     pub landauer_adopt_honest: bool,
-    pub ac373_absorbed: bool,
+    pub meta_v_ucrs_present: bool,
 }
 
 #[derive(serde::Deserialize)]
@@ -188,12 +155,12 @@ fn workspace_root() -> PathBuf {
 }
 
 #[must_use]
-pub const fn ucrs_ac392_production_wired() -> bool {
+pub const fn ucrs_gate_honesty_production_wired() -> bool {
     false
 }
 
 #[must_use]
-pub const fn ucrs_ac392_master_retick_eligible() -> bool {
+pub const fn ucrs_gate_honesty_master_retick_eligible() -> bool {
     false
 }
 
@@ -216,18 +183,14 @@ pub fn ucrs_gate_wire_hops_honest() -> bool {
 }
 
 #[must_use]
-pub fn ucrs_ac392_probe_honest() -> UcrsAc392Probe {
-    UcrsAc392Probe {
-        job_id: JOB_ID,
-        receipt_path: RECEIPT_PATH,
-        cluster_letter: TARGET_CLUSTER,
+pub fn ucrs_gate_honesty_probe() -> UcrsGateHonestyProbe {
+    UcrsGateHonestyProbe {
+        cluster_letter: GATE_CONJUNCT_CLUSTER,
         gate_wire_hops_closed: ucrs_gate_wire_hops_closed_count(),
         gate_wire_hops_open: (UCRS_GATE_WIRE_HOPS.len() as u8) - ucrs_gate_wire_hops_closed_count(),
         production_wired: false,
         master_retick_eligible: false,
         verify_posture: VERIFY_POSTURE,
-        band_l_floor: BAND_L_SLOT_FLOOR,
-        band_l_ceiling: BAND_L_SLOT_CEILING,
     }
 }
 
@@ -240,8 +203,7 @@ pub fn ucrs_gate_cd_conjunct_honest() -> bool {
         temperature_k: t,
         total_sync_cost_j: 0.0,
     };
-    gate_check(&state, 3.0) == GateVerdict::Admit
-        && gate_check(&state, 15.0) == GateVerdict::Reject
+    gate_check(&state, 3.0) == GateVerdict::Admit && gate_check(&state, 15.0) == GateVerdict::Reject
 }
 
 #[must_use]
@@ -281,13 +243,13 @@ pub fn ucrs_gate_cd_fixture_honest(root: &Path) -> bool {
     if vectors.is_empty() {
         return false;
     }
-    vectors.iter().all(|v| {
-        clausius_duhem_admissible(v.old_psi, v.new_psi) == v.expect_admissible
-    })
+    vectors
+        .iter()
+        .all(|v| clausius_duhem_admissible(v.old_psi, v.new_psi) == v.expect_admissible)
 }
 
 #[must_use]
-pub fn ucrs_ac392_map_honest() -> bool {
+pub fn ucrs_gate_honesty_map_honest() -> bool {
     ucrs_gate_wire_hops_honest()
         && ucrs_gate_cd_conjunct_honest()
         && ucrs_gate_gated_sync_monotone_honest()
@@ -295,69 +257,63 @@ pub fn ucrs_ac392_map_honest() -> bool {
         && uarcs_004_policy_present_wire_hops_honest()
         && uarcs_a7_4_policy_wire_hops_honest()
         && uarcs_gossip_mesh_wire_hops_honest()
-        && !ucrs_ac392_production_wired()
+        && !ucrs_gate_honesty_production_wired()
 }
 
-pub fn census_ucrs_ac392(root: &Path) -> Result<UcrsAc392Census, String> {
+pub fn census_ucrs_gate_honesty(root: &Path) -> Result<UcrsGateHonestyCensus, String> {
     let gate_src = root.join(GATE_AUTHORITY);
-    let map_honest = ucrs_ac392_map_honest();
-    Ok(UcrsAc392Census {
+    let map_honest = ucrs_gate_honesty_map_honest();
+    Ok(UcrsGateHonestyCensus {
         authority_present: gate_src.is_file(),
         map_honest,
-        production_wired: ucrs_ac392_production_wired(),
+        production_wired: ucrs_gate_honesty_production_wired(),
         wire_honest: map_honest
             && ucrs_gate_wire_hops_closed_count() == 3
             && UCRS_GATE_OPEN_HOP_SURFACES == ["p2p_daemon_production"],
-        master_retick_eligible: ucrs_ac392_master_retick_eligible(),
+        master_retick_eligible: ucrs_gate_honesty_master_retick_eligible(),
         cd_fixture_honest: ucrs_gate_cd_fixture_honest(root),
         landauer_adopt_honest: landauer_ucrs_adopt_honest(),
-        ac373_absorbed: root.join(ABSORBED_AC373_RECEIPT).is_file()
-            || root.join("crates/umst-meta/src/v_ucrs.rs").is_file(),
+        meta_v_ucrs_present: root.join("crates/umst-meta/src/v_ucrs.rs").is_file(),
     })
 }
 
-pub fn verify_ucrs_ac392(root: &Path) -> Result<UcrsAc392Census, String> {
-    let census = census_ucrs_ac392(root)?;
+pub fn verify_ucrs_gate_honesty(root: &Path) -> Result<UcrsGateHonestyCensus, String> {
+    let census = census_ucrs_gate_honesty(root)?;
     if census.production_wired || census.master_retick_eligible {
-        return Err("AC392 regression: census fences must stay false".into());
+        return Err("UCRS gate honesty: census fences must stay false".into());
     }
     if uarcs_004_present_production_wired() {
-        return Err("AC392 regression: uarcs_004_present_production_wired drift".into());
+        return Err("UCRS gate honesty: uarcs_004_present_production_wired drift".into());
     }
     if uarcs_a7_4_production_wired() {
-        return Err("AC392 regression: uarcs_a7_4_production_wired drift".into());
+        return Err("UCRS gate honesty: uarcs_a7_4_production_wired drift".into());
     }
     if ucrs_gossip_mesh_production_wired() {
-        return Err("AC392 regression: ucrs_gossip_mesh_production_wired drift".into());
+        return Err("UCRS gate honesty: ucrs_gossip_mesh_production_wired drift".into());
     }
     if !census.map_honest {
-        return Err("AC392 regression: UCRS gate map honesty drift".into());
+        return Err("UCRS gate honesty: gate map honesty drift".into());
     }
     if !census.wire_honest {
-        return Err("AC392 regression: gate wire hop honesty drift".into());
+        return Err("UCRS gate honesty: gate wire hop honesty drift".into());
     }
     if !census.cd_fixture_honest {
-        return Err("AC392 regression: CD fixture honesty drift".into());
+        return Err("UCRS gate honesty: CD fixture honesty drift".into());
     }
     if !census.landauer_adopt_honest {
-        return Err("AC392 regression: landauer adopt honesty drift".into());
+        return Err("UCRS gate honesty: landauer adopt honesty drift".into());
     }
     Ok(census)
 }
 
-pub fn probe_ucrs_ac392(root: &Path) -> Result<String, String> {
-    let probe = ucrs_ac392_probe_honest();
-    let census = verify_ucrs_ac392(root)?;
+pub fn probe_ucrs_gate_honesty(root: &Path) -> Result<String, String> {
+    let probe = ucrs_gate_honesty_probe();
+    let census = verify_ucrs_gate_honesty(root)?;
     Ok(format!(
-        "job={} slot=AC392 cycle={} band_l={}..={} cluster={} authority={} \
-         gate_wire_hops={} landauer_hops={}/{}/{} gossip_hops={}/{} \
+        "cluster={} authority={} gate_wire_hops={} landauer_hops={}/{}/{} gossip_hops={}/{} \
          verify_posture={} production_wired=false map_honest={} wire_honest={} \
-         cd_fixture_honest={} landauer_adopt_honest={} ac373_absorbed={} \
-         master_retick_eligible=false absorbed_ac373={} posture={}",
-        probe.job_id,
-        SLOT_CYCLE_REMAINDER,
-        probe.band_l_floor,
-        probe.band_l_ceiling,
+         cd_fixture_honest={} landauer_adopt_honest={} meta_v_ucrs_present={} \
+         master_retick_eligible=false posture={}",
         probe.cluster_letter,
         census.authority_present,
         GATE_WIRE_HOPS_CLOSED,
@@ -371,39 +327,13 @@ pub fn probe_ucrs_ac392(root: &Path) -> Result<String, String> {
         census.wire_honest,
         census.cd_fixture_honest,
         census.landauer_adopt_honest,
-        census.ac373_absorbed,
-        ABSORBED_AC373_RECEIPT,
+        census.meta_v_ucrs_present,
         POSTURE_TAG,
     ))
 }
 
 #[test]
-fn ac392_probe_honest_fences_hold() {
-    let probe = ucrs_ac392_probe_honest();
-    assert_eq!(probe.job_id, JOB_ID);
-    assert_eq!(probe.receipt_path, RECEIPT_PATH);
-    assert_eq!(u16::from(SLOT_CYCLE_REMAINDER), 392 % 12);
-    assert_eq!(probe.band_l_floor, BAND_L_SLOT_FLOOR);
-    assert_eq!(probe.band_l_ceiling, BAND_L_SLOT_CEILING);
-    assert_eq!(probe.cluster_letter, TARGET_CLUSTER);
-    assert_eq!(probe.verify_posture, VERIFY_POSTURE);
-    assert!(!probe.production_wired);
-    assert!(!probe.master_retick_eligible);
-    assert!(!ucrs_ac392_production_wired());
-    assert!(!ucrs_ac392_master_retick_eligible());
-    assert_eq!(probe.gate_wire_hops_closed, 3);
-    assert_eq!(probe.gate_wire_hops_open, 1);
-}
-
-#[test]
-fn ac392_band_l_slot_honest() {
-    assert!((BAND_L_SLOT_FLOOR..=BAND_L_SLOT_CEILING).contains(&392));
-    assert_eq!(392 % 12, u16::from(SLOT_CYCLE_REMAINDER));
-    assert_eq!(TARGET_CLUSTER, 'I');
-}
-
-#[test]
-fn ac392_gate_wire_hops_three_of_four_closed() {
+fn gate_wire_hops_three_of_four_closed() {
     assert!(ucrs_gate_wire_hops_honest());
     assert_eq!(ucrs_gate_wire_hops_closed_count(), 3);
     assert_eq!(UCRS_GATE_OPEN_HOP_SURFACES, ["p2p_daemon_production"]);
@@ -411,19 +341,19 @@ fn ac392_gate_wire_hops_three_of_four_closed() {
 }
 
 #[test]
-fn ac392_gate_cd_conjunct_matches_umst_math_ssot() {
+fn gate_cd_conjunct_matches_umst_math_ssot() {
     assert!(ucrs_gate_cd_conjunct_honest());
     assert!(clausius_duhem_admissible(10.0, 5.0));
     assert!(!clausius_duhem_admissible(5.0, 10.0));
 }
 
 #[test]
-fn ac392_gated_sync_monotone_cost_honest() {
+fn gated_sync_monotone_cost_honest() {
     assert!(ucrs_gate_gated_sync_monotone_honest());
 }
 
 #[test]
-fn ac392_gate_cd_fixture_vectors_honest() {
+fn gate_cd_fixture_vectors_honest() {
     let root = workspace_root();
     assert!(ucrs_gate_cd_fixture_honest(&root));
     let fixture = root.join("umst-ucrs/Rust/fixtures/ucrs_gate_cd_vectors.json");
@@ -431,7 +361,7 @@ fn ac392_gate_cd_fixture_vectors_honest() {
 }
 
 #[test]
-fn ac392_gate_fixture_authorities_pinned() {
+fn gate_fixture_authorities_pinned() {
     let root = workspace_root();
     for authority in [
         GATE_AUTHORITY,
@@ -446,9 +376,12 @@ fn ac392_gate_fixture_authorities_pinned() {
 }
 
 #[test]
-fn ac392_landauer_and_deepen_wire_hops_honest() {
+fn landauer_and_deepen_wire_hops_honest() {
     assert!(landauer_ucrs_wire_hops_honest());
-    assert_eq!(landauer_ucrs_wire_hops_closed_count(), LANDAUER_WIRE_HOPS_CLOSED);
+    assert_eq!(
+        landauer_ucrs_wire_hops_closed_count(),
+        LANDAUER_WIRE_HOPS_CLOSED
+    );
     assert!(landauer_ucrs_pairwise_adopt_closed());
     assert!(uarcs_004_policy_present_wire_hops_honest());
     assert!(uarcs_a7_4_policy_wire_hops_honest());
@@ -457,22 +390,21 @@ fn ac392_landauer_and_deepen_wire_hops_honest() {
 }
 
 #[test]
-fn ac392_no_production_wired_invent() {
-    assert!(!ucrs_ac392_production_wired());
+fn no_production_wired_invent() {
+    assert!(!ucrs_gate_honesty_production_wired());
     assert!(!uarcs_004_present_production_wired());
     assert!(!uarcs_a7_4_production_wired());
     assert!(!ucrs_gossip_mesh_production_wired());
 }
 
 #[test]
-fn ac392_ac373_band_l_residue_absorb_honest() {
+fn v_ucrs_meta_and_wire_plan_crosswalk_honest() {
     let root = workspace_root();
     let v_ucrs = root.join("crates/umst-meta/src/v_ucrs.rs");
     if v_ucrs.is_file() {
         let text = fs::read_to_string(&v_ucrs).expect("v_ucrs.rs");
         assert!(text.contains("V-UCRS"));
         assert!(text.contains("production_wired"));
-        assert!(text.contains("AC373"));
     }
     let wire_plan = root.join(UCRS_CONSUMER_WIRE_PLAN);
     if wire_plan.is_file() {
@@ -480,35 +412,35 @@ fn ac392_ac373_band_l_residue_absorb_honest() {
         assert!(text.contains("gate::gate_check"));
         assert!(text.contains("production_wired"));
     }
-    let probe = ucrs_ac392_probe_honest();
+    let probe = ucrs_gate_honesty_probe();
     assert!(!probe.master_retick_eligible);
     assert!(!probe.production_wired);
 }
 
 #[test]
-fn ac392_head_census_clean() {
+fn head_census_clean() {
     let root = workspace_root();
-    let census = verify_ucrs_ac392(&root).expect("HEAD census");
+    let census = verify_ucrs_gate_honesty(&root).expect("HEAD census");
     assert!(census.authority_present);
     assert!(census.map_honest);
     assert!(census.wire_honest);
     assert!(census.cd_fixture_honest);
     assert!(census.landauer_adopt_honest);
-    assert!(census.ac373_absorbed);
     assert!(!census.production_wired);
     assert!(!census.master_retick_eligible);
 }
 
 #[test]
-fn ac392_probe_line_honest() {
+fn probe_line_honest_fences() {
     let root = workspace_root();
-    let msg = probe_ucrs_ac392(&root).expect("probe");
+    let msg = probe_ucrs_gate_honesty(&root).expect("probe");
     assert!(msg.contains("production_wired=false"), "fence: {msg}");
-    assert!(msg.contains("master_retick_eligible=false"), "retick: {msg}");
+    assert!(
+        msg.contains("master_retick_eligible=false"),
+        "retick: {msg}"
+    );
     assert!(msg.contains("cluster=I"), "cluster: {msg}");
-    assert!(msg.contains("band_l=369..=408"), "band: {msg}");
     assert!(msg.contains("verify_posture=CENSUS_ONLY"), "verify: {msg}");
     assert!(msg.contains("gate_wire_hops=3/4"), "hops: {msg}");
-    assert!(msg.contains(ABSORBED_AC373_RECEIPT), "ac373: {msg}");
     assert!(msg.contains("honest-gate-census-only"), "posture: {msg}");
 }
