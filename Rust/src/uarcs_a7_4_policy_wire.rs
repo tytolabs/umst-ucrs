@@ -235,11 +235,13 @@ pub fn uarcs_a7_4_policy_wire_ac81_residue_honest() -> bool {
 /// Whether UARCS-A7-4 policy wire adoption is honest — no fake production flip.
 #[must_use]
 pub fn uarcs_a7_4_policy_wire_honest() -> bool {
-    uarcs_a7_4_policy_wire_ac81_residue_honest()
-        && !uarcs_a7_4_policy_wired()
-        && !uarcs_a7_4_p6_semantic_bind_wired()
-        && !uarcs_a7_4_a8_channel_wired()
-        && !uarcs_a7_4_production_wired()
+    let probe = uarcs_a7_4_policy_wire_ac81_probe();
+    let residue = uarcs_a7_4_policy_wire_ac81_residue_honest();
+    residue
+        && !probe.policy_wired
+        && !probe.p6_semantic_bind_wired
+        && !probe.a8_channel_wired
+        && !probe.production_wired
 }
 
 /// One-line operator summary for AC81 receipts.

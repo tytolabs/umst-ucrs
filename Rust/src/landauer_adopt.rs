@@ -365,7 +365,9 @@ pub fn landauer_ucrs_accel_ac36_mi_deepen_summary() -> String {
 /// Whether UCRS A-LANDAUER adoption is honest — no fake production or lab ε claims.
 #[must_use]
 pub fn landauer_ucrs_adopt_honest() -> bool {
-    landauer_ucrs_p1542_b4_residue_honest() && landauer_ucrs_pairwise_adopt_closed()
+    let b4 = landauer_ucrs_p1542_b4_residue_honest();
+    let pairwise = landauer_ucrs_pairwise_adopt_closed();
+    b4 && pairwise
 }
 
 /// One-line operator summary for P1542 B4 receipts.

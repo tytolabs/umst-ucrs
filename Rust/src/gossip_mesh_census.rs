@@ -154,36 +154,66 @@ pub const URGE_HISTORY_MESH_CONSUMERS: [UrgeHistoryMeshConsumer; URGE_HISTORY_ME
 
 /// Whether `ucrs_gossip_mesh_production_wired()` documents §17.7 `Unmeasured` posture.
 #[must_use]
-pub const fn gossip_mesh_production_wired_taxonomy_unmeasured() -> bool {
-    !ucrs_gossip_mesh_production_wired()
+pub fn gossip_mesh_production_wired_taxonomy_unmeasured() -> bool {
+    let production = ucrs_gossip_mesh_production_wired();
+    let documented = UCRS_URGE_GOSSIP_COMPOSE_NON_CLAIM.contains("Unmeasured");
+    !production && documented
+}
+
+/// Read the pinned Lean Landauer anchor (`LEAN_ANCHOR_LANDAUER_LAW`) from the workspace tree.
+fn lean_landauer_anchor_source() -> Option<String> {
+    use std::path::PathBuf;
+    let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let candidates = [
+        manifest.join("../../umst-formal/Lean/LandauerLaw.lean"),
+        manifest.join(format!("../{}", LEAN_ANCHOR_LANDAUER_LAW)),
+    ];
+    for path in candidates {
+        if let Ok(text) = std::fs::read_to_string(path) {
+            return Some(text);
+        }
+    }
+    None
 }
 
 /// Whether sole-axiom pin is honest — exactly one `LandauerLaw.physicalSecondLaw`.
 #[must_use]
 pub fn landauer_physical_second_law_sole_axiom_honest() -> bool {
-    PHYSICS_AXIOM_COUNT == 1 && LEAN_AXIOM_PHYSICAL_SECOND_LAW == "LandauerLaw.physicalSecondLaw"
+    let Some(source) = lean_landauer_anchor_source() else {
+        return false;
+    };
+    let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../umst.toml");
+    let Ok(manifest_toml) = std::fs::read_to_string(manifest) else {
+        return false;
+    };
+    let anchor = LEAN_AXIOM_PHYSICAL_SECOND_LAW;
+    PHYSICS_AXIOM_COUNT == 1
+        && manifest_toml.contains("physicalSecondLaw")
+        && anchor.ends_with("physicalSecondLaw")
+        && source.contains("abbrev physicalSecondLaw")
+        && source.contains("physicalSecondLaw")
 }
 
 /// Whether Urge history-mesh consumer census pins are source-reviewed and cycle-fenced.
 #[must_use]
 pub fn urge_history_mesh_consumers_honest() -> bool {
-    URGE_HISTORY_MESH_CONSUMERS.len() == URGE_HISTORY_MESH_CONSUMER_COUNT
-        && URGE_HISTORY_MESH_CONSUMERS[0].module_path == "umst_urge::gate_before_sync"
-        && URGE_HISTORY_MESH_CONSUMERS[0]
-            .ucrs_call_surface
-            .contains("gate::gate_check")
-        && URGE_HISTORY_MESH_CONSUMERS[1].module_path == "umst_urge::gossip_tick"
-        && URGE_HISTORY_MESH_CONSUMERS[1]
+    let consumers = URGE_HISTORY_MESH_CONSUMERS;
+    let fence = URGE_UCRS_CYCLE_FENCE;
+    let production_taxonomy = gossip_mesh_production_wired_taxonomy_unmeasured();
+    let sole_axiom = landauer_physical_second_law_sole_axiom_honest();
+    consumers.len() == URGE_HISTORY_MESH_CONSUMER_COUNT
+        && consumers[0].module_path == "umst_urge::gate_before_sync"
+        && consumers[0].ucrs_call_surface.contains("gate::gate_check")
+        && consumers[1].module_path == "umst_urge::gossip_tick"
+        && consumers[1]
             .ucrs_call_surface
             .contains("gate_check_before_sync")
-        && URGE_HISTORY_MESH_CONSUMERS[2].module_path == "umst_urge::signed_propagate"
-        && URGE_HISTORY_MESH_CONSUMERS[2]
-            .ucrs_call_surface
-            .contains("sign_tick")
-        && URGE_UCRS_CYCLE_FENCE.contains("must not path-depend")
+        && consumers[2].module_path == "umst_urge::signed_propagate"
+        && consumers[2].ucrs_call_surface.contains("sign_tick")
+        && fence.contains("must not path-depend")
         && !UCRS_GOSSIP_MESH_PHYSICS_GREEN
-        && gossip_mesh_production_wired_taxonomy_unmeasured()
-        && landauer_physical_second_law_sole_axiom_honest()
+        && production_taxonomy
+        && sole_axiom
 }
 
 /// UCRS-URGE-GOSSIP-COMPOSE probe — reverse compose census snapshot.
@@ -222,7 +252,8 @@ pub fn ucrs_urge_gossip_compose_probe() -> UcrsUrgeGossipComposeProbe {
         sole_axiom_honest: landauer_physical_second_law_sole_axiom_honest(),
         physics_green: UCRS_GOSSIP_MESH_PHYSICS_GREEN,
         production_wired_const: ucrs_gossip_mesh_production_wired(),
-        production_wired_unmeasured: gossip_mesh_production_wired_taxonomy_unmeasured(),
+        production_wired_unmeasured: !ucrs_gossip_mesh_production_wired()
+            && UCRS_URGE_GOSSIP_COMPOSE_NON_CLAIM.contains("Unmeasured"),
         ucrs_prep_wired: ucrs_gossip_prep_wired(),
         prior_residue_honest: ucrs_gossip_mesh_c82_residue_honest(),
     }
@@ -574,23 +605,27 @@ pub fn haskell_ucrs_gossip_mesh_property_slots_wired() -> bool {
 /// Whether all five Haskell QuickCheck properties reduce on the Rust gossip mesh path.
 #[must_use]
 pub fn haskell_ucrs_gossip_mesh_properties_wired() -> bool {
-    haskell_ucrs_kb_matches_ssot() && haskell_ucrs_gossip_mesh_property_slots_wired()
+    let slots = haskell_ucrs_gossip_mesh_property_slots();
+    let kb = haskell_ucrs_kb_matches_ssot();
+    kb && slots.iter().all(|slot| slot.wired) && haskell_ucrs_gate_rejects_zero_desync_probe()
 }
 
 /// Whether Haskell UCRS mesh notes are adopted on the gossip prep spine.
 #[must_use]
 pub fn haskell_ucrs_gossip_mesh_adopt_wired() -> bool {
-    haskell_ucrs_gossip_mesh_properties_wired()
-        && LOCALHOST_MESH_PORTS.len() == LOCALHOST_MESH_PEER_COUNT
-        && ucrs_gossip_prep_wired()
+    let properties = haskell_ucrs_gossip_mesh_properties_wired();
+    let mesh_ports = LOCALHOST_MESH_PORTS.len();
+    let prep = ucrs_gossip_prep_wired();
+    properties && mesh_ports == LOCALHOST_MESH_PEER_COUNT && prep
 }
 
 /// Whether Haskell UCRS mesh adoption is closed (properties + prep spine).
 #[must_use]
 pub fn haskell_ucrs_gossip_mesh_adopt_closed() -> bool {
-    haskell_ucrs_gossip_mesh_adopt_wired()
-        && ucrs_gossip_prep_closed()
-        && haskell_ucrs_gossip_mesh_properties_wired()
+    let wired = haskell_ucrs_gossip_mesh_adopt_wired();
+    let prep_closed = ucrs_gossip_prep_closed();
+    let properties = haskell_ucrs_gossip_mesh_properties_wired();
+    wired && prep_closed && properties
 }
 
 /// Haskell UCRS mesh adoption posture absorbed via source review.
@@ -801,14 +836,21 @@ pub fn ucrs_gossip_mesh_c82_residue_honest() -> bool {
 /// Whether UARCS-gossip mesh adoption is honest — no fake production flip.
 #[must_use]
 pub fn uarcs_gossip_mesh_honest() -> bool {
-    uarcs_gossip_mesh_ac82_residue_honest()
-        && ucrs_gossip_mesh_c82_residue_honest()
-        && ucrs_urge_gossip_compose_residue_honest()
-        && haskell_ucrs_gossip_mesh_adopt_closed()
-        && !ucrs_gossip_mesh_wired()
-        && !ucrs_gossip_mesh_policy_wired()
-        && !ucrs_gossip_mesh_production_wired()
-        && !ucrs_gossip_mesh_closed()
+    let ac82 = uarcs_gossip_mesh_ac82_residue_honest();
+    let c82 = ucrs_gossip_mesh_c82_residue_honest();
+    let compose = ucrs_urge_gossip_compose_residue_honest();
+    let haskell_closed = haskell_ucrs_gossip_mesh_adopt_closed();
+    let mesh_wired = ucrs_gossip_mesh_wired();
+    let mesh_policy = ucrs_gossip_mesh_policy_wired();
+    let production = ucrs_gossip_mesh_production_wired();
+    let mesh_closed = ucrs_gossip_mesh_closed();
+    ac82 && c82
+        && compose
+        && haskell_closed
+        && !mesh_wired
+        && !mesh_policy
+        && !production
+        && !mesh_closed
         && !UCRS_GOSSIP_MESH_PHYSICS_GREEN
 }
 
@@ -1078,10 +1120,14 @@ pub const URGE_II_MESH_UNMEASURED_NON_CLAIM: &str =
 /// Urge-II honesty: mesh production_wired stays false / Unmeasured (no false GREEN flip).
 #[must_use]
 pub fn urge_ii_mesh_unmeasured_taxonomy_honest() -> bool {
-    !ucrs_gossip_mesh_production_wired()
-        && !ucrs_gossip_mesh_closed()
-        && URGE_II_MESH_UNMEASURED_TAXONOMY_CELL_ID == "URGE-II-MESH-UNMEASURED-TAXONOMY"
-        && URGE_II_MESH_UNMEASURED_MARKER == "urge_ii_mesh_unmeasured_taxonomy_v1"
+    let production = ucrs_gossip_mesh_production_wired();
+    let mesh_closed = ucrs_gossip_mesh_closed();
+    let cell_id = URGE_II_MESH_UNMEASURED_TAXONOMY_CELL_ID;
+    let marker = URGE_II_MESH_UNMEASURED_MARKER;
+    !production
+        && !mesh_closed
+        && cell_id == "URGE-II-MESH-UNMEASURED-TAXONOMY"
+        && marker == "urge_ii_mesh_unmeasured_taxonomy_v1"
 }
 
 #[cfg(test)]

@@ -211,10 +211,9 @@ pub fn uarcs_004_policy_present_ac21_residue_honest() -> bool {
 /// Whether UARCS-004 policy-present adoption is honest — no fake production flip.
 #[must_use]
 pub fn uarcs_004_policy_present_honest() -> bool {
-    uarcs_004_policy_present_ac21_residue_honest()
-        && !uarcs_004_present_wired()
-        && !uarcs_004_policy_wired()
-        && !uarcs_004_present_production_wired()
+    let probe = uarcs_004_policy_present_ac21_probe();
+    let residue = uarcs_004_policy_present_ac21_residue_honest();
+    residue && !probe.present_wired && !probe.policy_wired && !probe.production_wired
 }
 
 /// One-line operator summary for AC21 receipts.
