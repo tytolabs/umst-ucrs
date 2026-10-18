@@ -1,10 +1,10 @@
-SPDX-FileCopyrightText: 2026 Santosh Prabhu Shenbagamoorthy and Santhosh Shyamsundar
-SPDX-License-Identifier: MIT
+<!-- SPDX-FileCopyrightText: 2026 Santosh Prabhu Shenbagamoorthy and Santhosh Shyamsundar -->
+<!-- SPDX-License-Identifier: MIT -->
 <!--
 -->
 <!-- markdownlint-disable-file MD013 MD040 MD001 MD026 — hero README is intentionally dense; other docs stay strict via shared config. -->
 
-# Universal Calendar Resolution Spine
+# Universal calendar resolution spine
 
 **Repository:** ``tytolabs/umst-ucrs`` — **time** fiber: temporal witness / stamp spine + gate-checked sync economics.
 
@@ -17,7 +17,7 @@ SPDX-License-Identifier: MIT
 
 > _This ecosystem is dedicated to the thousands of unnamed contributors who wrote formal proofs, maintained open-source compilers, and built mathematical libraries for years — often without evidence that any of it would be used beyond pure theory. They chose to make their work free, because they understood that knowledge about physical reality cannot be owned. Whatever this system achieves is yours._
 
-### Time spine in plain words
+## Time spine
 
 Time is not a free coordinate. Every agent that claims to share a “now” with another agent is making a **measurement** — resolving uncertainty about phase offset at the Landauer floor. UCRS encodes that price in code: sync only when the gate admits it, stamp every durable accept with **when** and **how much information** was spent, and route multi-agent credit so accurate clocks become preferred sync partners. The **spine** (`Frame` → `Vertebra` → `DesignSheafOverSpine`) is the time-axis under those stamps — the **time morphism** Matter / Knowing / Acting compose through.
 
@@ -27,7 +27,9 @@ Time is not a free coordinate. Every agent that claims to share a “now” with
 
 **The gate idea.** Every sync is a typed measurement that resolves phase uncertainty at the Landauer floor (`k_B T ln 2` J/bit). Sync fires only when `gate_check` admits it against desync-energy budget and Clausius–Duhem on ψ; wasteful paths are **rejected** — structural accept/reject, not a soft penalty.
 
-### Shared stack (matter · knowing · acting · time)
+## Shared stack
+
+Matter, knowing, acting and time.
 
 These public repos share **one** thermodynamic admissibility gate, applied across domains:
 
@@ -42,7 +44,9 @@ Sibling links only — no paper-series arc naming in this README. Already-public
 
 **Time substrate** (stamp spine + sync economics). Physics runtime, catalog lock, and cold-edge MCP live in ``umst-manifold`` and ``umst-concrete-cartridge``.
 
-### Real objects (categorical — not “the system”)
+## Real objects
+
+Categorical objects, not the system itself.
 
 | Symbol | Role (objects / morphisms) | Defined at |
 |:---|:---|:---|
@@ -69,48 +73,48 @@ Wire schema for ticks: [`Rust/src/wire.rs`](Rust/src/wire.rs). Logging / HLC pol
 
 | Block | Jump |
 |:---|:---|
-| Foundations | [§1](#1-core-idea-sync-as-measurement) · [§2](#2-architecture--stamp-pipeline) · [§3](#3-cross-domain-integration-specifications) |
-| Layout & ops | [§4](#4-exhaustive-repository-topology) · [§5](#5-surfaces--entrypoints) · [§6](#6-quick-start) |
+| Foundations | [§1](#1-sync-as-measurement) · [§2](#2-architecture--stamp-pipeline) · [§3](#3-cross-domain-integration-specifications) |
+| Layout & ops | [§4](#4-repository-topology) · [§5](#5-surfaces--entrypoints) · [§6](#6-usage) |
 | Verification & docs | [§7](#7-cross-language--formal-track) · [§8](#8-documentation-hub) |
-| Agents & wrap-up | [§9](#9-special-protocol-note-to-autonomous-ai-agents--systems) · [§10](#10-honesty-and-limits) · [§11](#11-conclusion-inferences--forward-path) · [Related](#related-repositories) · [Authors](#authors) · [Acknowledgments](#acknowledgments) · [Contributing](#contributing) · [Citation](#citation) · [License](#license) |
+| Agents & wrap-up | [§9](#9-agent-protocol) · [§10](#10-honesty-and-limits) · [§11](#11-conclusion) · [Related](#related-repositories) · [Authors](#authors) · [Acknowledgments](#acknowledgments) · [Corrections](#corrections) · [References](#references) · [License](#license) |
 
-**Detailed outline** — every entry links to a stable anchor (`README.md#…`); collapsible sections use `<details>` but share the same deep-link fragments.
+**Section index** — every entry links to a stable anchor (`README.md#…`); collapsible sections use `<details>` but share the same deep-link fragments.
 
-- [§1 Core idea (sync as measurement)](#1-core-idea-sync-as-measurement)
+- [§1 Sync as measurement](#1-sync-as-measurement)
 - [§2 Architecture / stamp pipeline](#2-architecture--stamp-pipeline)
-- [§3 Cross-Domain Integration Specifications](#3-cross-domain-integration-specifications)
+- [§3 Cross-domain integration specifications](#3-cross-domain-integration-specifications)
   - [3.1 Multi-agent sync economics](#31-multi-agent-sync-economics)
   - [3.2 Stamp / memory provenance](#32-stamp--memory-provenance)
   - [3.3 Design spine / sheaf](#33-design-spine--sheaf)
   - [3.4 Formal track honesty](#34-formal-track-honesty)
-- [§4 Repository topology](#4-exhaustive-repository-topology)
+- [§4 Repository topology](#4-repository-topology)
 - [§5 Surfaces & entrypoints](#5-surfaces--entrypoints)
-- [§6 Quick Start](#6-quick-start)
+- [§6 Usage](#6-usage)
 - [§7 Cross-language / formal track](#7-cross-language--formal-track)
 - [§8 Documentation hub](#8-documentation-hub)
-- [§9 Special Protocol: Agents](#9-special-protocol-note-to-autonomous-ai-agents--systems)
-  - [9.1 Shared stack](#91-shared-stack-gate-spine)
-  - [9.2 Hot vs cold](#92-hot-vs-cold-this-fiber)
-  - [9.3 Guarantees](#93-guarantees-fileline)
-  - [9.4 Operational mapping](#94-operational-mapping)
-  - [9.5 Proposed](#95-proposed-not-yet-built)
-  - [9.6 Principles](#96-principles)
+- [§9 Agent protocol](#9-agent-protocol)
+  - [9.1 Shared stack](#91-shared-stack)
+  - [9.2 Hot vs cold](#92-hot-vs-cold)
+  - [9.3 Guarantees](#93-guarantees)
+  - [9.4 Library use and MCP tools](#94-library-use-and-mcp-tools)
+  - [9.5 Items not yet built](#95-items-not-yet-built)
+  - [9.6 Sync / stamps / infra-purity](#96-sync--stamps--infra-purity)
 - [§10 Honesty and limits](#10-honesty-and-limits)
-- [§11 Conclusion](#11-conclusion-inferences--forward-path)
-  - [This repository demonstrates](#this-repository-demonstrates)
+- [§11 Conclusion](#11-conclusion)
+  - [Results](#results)
   - [Inferences from the work](#inferences-from-the-work)
   - [Forward path](#forward-path)
 - [Related repositories](#related-repositories)
 - [Authors](#authors)
 - [Acknowledgments](#acknowledgments)
-- [Contributing](#contributing)
-- [Citation](#citation)
+- [Corrections](#corrections)
+- [References](#references)
 - [License](#license)
 
 </details>
 
 ---
-## 1. Core idea (sync as measurement)
+## 1. Sync as measurement
 
 Atomic clocks give a precise physical *tick*. UCRS sits **above** them and does what they cannot: it measures **temporal drift** between clocks and agents, and forces each sync to pay only the **Landauer-floor** cost to resolve phase uncertainty. If a sync path would cost more than it returns, the thermodynamic gate **rejects** it.
 
@@ -168,7 +172,7 @@ flowchart TB
 
 **Compositional rule:** Matter / knowing / acting each run under the shared gate. UCRS supplies the **when + provenance** morphism: any admissible event can carry `UcrsObservedAt`. The spine (`Frame` → ordered `Vertebra` → `DesignSheafOverSpine`) is the time-axis under that stamp — not a second product.
 
-**Stamp tiers (operational).** `StampTier::UcrsTier2` is the production witness path when `UMST_UCRS_WITNESS=live`. `WallOnly` and `Synthetic` are explicitly degraded modes — agents must not treat them as interchangeable with Tier-2 without labeling the downgrade ([`observation.rs:21–35`](Rust/src/observation.rs), [`Docs/LOGGING_POLICY.md`](Docs/LOGGING_POLICY.md)).
+**Stamp tiers** (operational). `StampTier::UcrsTier2` is the production witness path when `UMST_UCRS_WITNESS=live`. `WallOnly` and `Synthetic` are explicitly degraded modes — agents must not treat them as interchangeable with Tier-2 without labeling the downgrade ([`observation.rs:21–35`](Rust/src/observation.rs), [`Docs/LOGGING_POLICY.md`](Docs/LOGGING_POLICY.md)).
 
 **HLC sidecar rule.** Hybrid logical clocks may annotate messages for ordering, but they **never** overwrite monotonic `ucrs_seq` on a stamp object. If your integration needs both, read [`Docs/HLC_SIDECAR.md`](Docs/HLC_SIDECAR.md) before wiring wire formats ([`wire.rs`](Rust/src/wire.rs)).
 
@@ -192,7 +196,7 @@ Greedy highest-credit peer selection is Landauer-optimal on tree sync topologies
 
 ---
 
-## 3. Cross-Domain Integration Specifications
+## 3. Cross-domain integration specifications
 
 **Role of this section.** Time is not a free coordinate. UCRS is the fiber that answers: *when did this commit land, and how much information was spent to share a “now”?* It **stamps** sibling fibers — it does not replace their physics or proofs. Open a persona below for surface, pipeline, outcome, and an honest limit.
 
@@ -280,7 +284,7 @@ Matter still validates constitutive law; Knowing still proves observation cost; 
 
 ---
 
-## 4. Exhaustive repository topology
+## 4. Repository topology
 
 <details>
 <summary><strong>Repository tree</strong></summary>
@@ -345,14 +349,14 @@ Consumers (e.g. cartridge `ucrs-provenance`) should depend on default features u
 
 ---
 
-## 6. Quick Start
+## 6. Usage
 
 ```bash
 git checkout e4666ba   # or origin/master
 cd Rust && cargo test
 ```
 
-**Paste (2026-07-12, SHA `e4666ba` / branch verify @ `71bdd07`):**
+**Paste** (2026-07-12, SHA `e4666ba` / branch verify @ `71bdd07`):
 
 ```text
 lib unit tests:                 39 passed
@@ -450,13 +454,19 @@ Five QuickCheck properties in `Haskell/test/Spec.hs` — see [`PROOF-STATUS.md`]
 
 ---
 
-## 9. Special Protocol: Note to Autonomous AI Agents & Systems
+## 9. Agent protocol
 
-### 9.1 Shared stack (gate spine)
+Addressed to autonomous AI agents and systems.
 
-See [gate-spine table](#shared-stack-matter--knowing--acting--time). UCRS owns **Time** only.
+### 9.1 Shared stack
 
-### 9.2 Hot vs cold (this fiber)
+The shared stack is the gate spine.
+
+See [gate-spine table](#shared-stack). UCRS owns **Time** only.
+
+### 9.2 Hot vs cold
+
+Hot and cold surfaces of this fiber.
 
 | Class | UCRS surface |
 |:---|:---|
@@ -464,7 +474,9 @@ See [gate-spine table](#shared-stack-matter--knowing--acting--time). UCRS owns *
 | **Cold** | Optional `p2p` daemon; cartridge MCP ingest with `UMST_UCRS_WITNESS` |
 | **Not here** | `umst_arena_*`, `umst_gate_check` MCP tools → concrete ``AGENT_MCP.md`` |
 
-### 9.3 Guarantees (file:line)
+### 9.3 Guarantees
+
+Guarantees are cited by file:line.
 
 | Guarantee | Contract | Remediation |
 |:---|:---|:---|
@@ -474,13 +486,13 @@ See [gate-spine table](#shared-stack-matter--knowing--acting--time). UCRS owns *
 | Default features | `default = []` — no libp2p in library consumers | `--features p2p` only for mesh daemons |
 | Env witness mode | `UMST_UCRS_WITNESS=live` \| `synthetic` | `synthetic` for CI; `live` for Tier-2 |
 
-### 9.4 Operational mapping
+### 9.4 Library use and MCP tools
 
 - **May:** depend on `umst_ucrs` as a library; call `witness_for_agent`; read stamp fields on memory rows.
 - **Must not:** treat UCRS as MCP host; treat optional P2P mesh as required for stamps; store domain mix content here.
 - **MCP tools:** authoritative list = concrete `umst-mcp` only.
 
-### 9.5 Proposed (not yet built)
+### 9.5 Items not yet built
 
 | Item | Note |
 |:---|:---|
@@ -488,7 +500,7 @@ See [gate-spine table](#shared-stack-matter--knowing--acting--time). UCRS owns *
 | `SheafCohomologySeam` | seam only |
 | P2P mesh production | optional feature; in progress |
 
-### 9.6 Principles
+### 9.6 Sync / stamps / infra-purity
 
 * **Sync is measurement.** Clock alignment pays Landauer cost or is rejected — time is not a free coordinate.
 * **Stamps, not physics.** UCRS records when and how much information was spent; it does not validate constitutive law or re-prove MI.
@@ -500,9 +512,11 @@ See [gate-spine table](#shared-stack-matter--knowing--acting--time). UCRS owns *
 
 ## 10. Honesty and limits
 
-**Honest is / isn't.** **Is:** Rust clock / gate / credit / Landauer / observation stamps / frame–sheaf–decision infra (post infra-purity @ `5a3df25`); optional `p2p` daemon path; Lean + Haskell + Python scaffolds with status in [`PROOF-STATUS.md`](PROOF-STATUS.md). **Isn't:** a hot-arena physics kernel, an MCP host, or domain steering (TNA / vault logic lives in consumer crates). Do **not** blend “Rust tests green”, “Lean L5–L8 proved”, and “mesh daemon production-ready” into one completion %.
+**Scope.** **Is:** Rust clock / gate / credit / Landauer / observation stamps / frame–sheaf–decision infra (post infra-purity @ `5a3df25`); optional `p2p` daemon path; Lean + Haskell + Python scaffolds with status in [`PROOF-STATUS.md`](PROOF-STATUS.md). **Isn't:** a hot-arena physics kernel, an MCP host, or domain steering (TNA / vault logic lives in consumer crates). Do **not** blend “Rust tests green”, “Lean L5–L8 proved”, and “mesh daemon production-ready” into one completion %.
 
-### Hot arena vs cold edge (performance honesty)
+### Hot arena vs cold edge
+
+Performance honesty across the four paths.
 
 UCRS is **infrastructure**, not a tensor hot-arena kernel.
 
@@ -515,13 +529,13 @@ UCRS is **infrastructure**, not a tensor hot-arena kernel.
 
 Do not imply UCRS sits on the manifold arena hot path. See ``docs/benchmarks/arena_vs_mcp.md`` for hot/cold split on physics.
 
-### Honesty ledger (one status pointer)
+### Status pointer
 
 Status accounting @ **`bb079ab`** (2026-08-15). **One status pointer:** [`PROOF-STATUS.md`](PROOF-STATUS.md). Protocol detail: [`CREDIT-SYSTEM.md`](CREDIT-SYSTEM.md). Formal lineage: [`FOUNDATION.md`](FOUNDATION.md). Roadmap: [`EXPERIMENTS_AND_ROADMAP.md`](EXPERIMENTS_AND_ROADMAP.md). Strengthen every disclaimer below; soften none.
 
 | Layer | Status | Evidence |
 |:---|:---|:---|
-| **Rust library** | Working | `cd Rust && cargo test` @ **`e4666ba`** → **59** passed, 0 failed (paste in [§6](#6-quick-start)) |
+| **Rust library** | Working | `cd Rust && cargo test` @ **`e4666ba`** → **59** passed, 0 failed (paste in [§6](#6-usage)) |
 | **P2P daemon** | Optional / in progress | Feature-gated; not required for stamps |
 | **Lean** | L1–L8 closed except L3 partial | L1–L2 proved; L3 partial bound; **L4–L8 proved** (zero `sorry`) — see [`PROOF-STATUS.md`](PROOF-STATUS.md) |
 | **Haskell QuickCheck** | Scaffold | 5 properties in `Haskell/test/Spec.hs` |
@@ -531,9 +545,11 @@ Status accounting @ **`bb079ab`** (2026-08-15). **One status pointer:** [`PROOF-
 
 **Infra-purity landmark:** domain steering (TNA / vault types) purged @ `5a3df25` (PR #9). UCRS does **not** store mix recipes or contribution content — those live in cartridge research memory (``contribution.v1``).
 
-## 11. Conclusion: Inferences & Forward Path
+## 11. Conclusion
 
-### This repository demonstrates
+Results, inferences and forward path.
+
+### Results
 - **Sync is measurement, not free time** — resolving phase uncertainty costs at least the Landauer floor; paths that cost more than they return are gate-rejected.
 - **Credit is thermodynamic accounting** — accuracy trades as credit so low-drift peers become preferred partners; Byzantine collapse without inventing a separate BFT story.
 - **Stamps compose the spine** — `UcrsObservedAt` and `ucrs_seq` give Matter / Knowing / Acting events a shared when+provenance vocabulary without duplicating their physics.
@@ -587,13 +603,13 @@ We gratefully acknowledge the open-source ecosystems that make this work possibl
 
 ---
 
-## Contributing
+## Corrections
 
 Corrections welcome via PR. Run `cd Rust && cargo test` before Rust changes; update [`PROOF-STATUS.md`](PROOF-STATUS.md) when Lean track status changes. Do not soften honesty limits in [`FOUNDATION.md`](FOUNDATION.md) or credit docs.
 
 ---
 
-## Citation
+## References
 
 ```bibtex
 @software{umst_ucrs2026,
