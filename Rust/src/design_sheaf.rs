@@ -166,17 +166,18 @@ impl<M: Clone> DesignSheafOverSpine<M> {
 
     #[must_use]
     pub fn from_spine(spine: &Spine) -> Self {
+        let sections: Vec<SheafSection> = spine
+            .vertebrae
+            .iter()
+            .map(SheafSection::from_vertebra)
+            .collect();
         Self {
             time_axis: Self::TIME_AXIS_LABEL.into(),
-            sections: spine
-                .vertebrae
-                .iter()
-                .map(SheafSection::from_vertebra)
-                .collect(),
             gluing: SheafGluingWitness {
                 conservation_axiom: "d∘d=0".into(),
-                sections_glue: spine_admissible_under_gluing(spine),
+                sections_glue: sections_glue(&sections),
             },
+            sections,
             restriction: SheafRestriction::hex_coarsen_cell_field(),
             cohomology_seam: SheafCohomologySeam::memory_h1_seam(),
             material_frontier: MaterialEvolutionFrontier::cartridge_frontier(),
@@ -197,7 +198,7 @@ impl<M: Clone> DesignSheafOverSpine<M> {
             .collect();
         let gluing = SheafGluingWitness {
             conservation_axiom: "d∘d=0".into(),
-            sections_glue: spine_admissible_under_gluing(spine),
+            sections_glue: sections_glue(&sections),
         };
         let steerability = metric.map(|m| route_steerability(&m, policy));
         Self {
@@ -212,15 +213,23 @@ impl<M: Clone> DesignSheafOverSpine<M> {
     }
 }
 
-/// A spine is admissible iff each vertebra's section margins glue under conservation.
+/// Sections glue iff every section is admissible and its margin is a non-negative number; a NaN
+/// margin fails the comparison and refuses.
+#[must_use]
+pub fn sections_glue(sections: &[SheafSection]) -> bool {
+    sections.iter().all(|s| s.admissible && s.margin >= 0.0)
+}
+
+/// A spine is admissible iff each vertebra's section margins glue under conservation; no label
+/// exempts a vertebra.
 #[must_use]
 pub fn spine_admissible_under_gluing(spine: &Spine) -> bool {
-    spine.vertebrae.iter().all(|v| {
-        if v.t.label == "formwork_strike" {
-            return true;
-        }
-        v.gate.admissible || v.gate.h_notension >= 0.0
-    })
+    let sections: Vec<SheafSection> = spine
+        .vertebrae
+        .iter()
+        .map(SheafSection::from_vertebra)
+        .collect();
+    sections_glue(&sections)
 }
 
 #[cfg(test)]
@@ -258,7 +267,7 @@ mod gluing_tests {
     };
     use crate::observation::{StampTier, UcrsObservedAt};
 
-    fn stub_vertebra(admissible: bool) -> Vertebra {
+    fn stub_vertebra(admissible: bool, margin: f64) -> Vertebra {
         Vertebra {
             t: SpineTime::service(),
             rho_ref: vec![1.0],
@@ -266,7 +275,7 @@ mod gluing_tests {
             load: [0.0, 0.0, 0.0],
             gate: VertebraGateVerdict {
                 admissible,
-                h_notension: -1.0,
+                h_notension: margin,
                 verdict_label: "test".into(),
             },
             stamp: UcrsObservedAt {
@@ -285,11 +294,11 @@ mod gluing_tests {
     fn spine_admissible_under_gluing_honest() {
         let spine = Spine {
             frame: Frame::default_negative_y(),
-            vertebrae: vec![stub_vertebra(true)],
+            vertebrae: vec![stub_vertebra(true, 0.5)],
         };
         assert!(spine_admissible_under_gluing(&spine));
         let bad = Spine {
-            vertebrae: vec![stub_vertebra(false)],
+            vertebrae: vec![stub_vertebra(false, 0.5)],
             ..spine
         };
         assert!(!spine_admissible_under_gluing(&bad));
