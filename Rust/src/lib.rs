@@ -44,6 +44,7 @@ pub mod p2p;
 pub mod rapl;
 /// Consumer contract facade — observation, accept, wire, crypto, cast spine (Wave 0).
 pub mod shared_types;
+pub mod stamp;
 pub mod telemetry;
 /// AC21 — UARCS-004 policy-present deepen (`present_wired` false unless measured).
 pub mod uarcs_004_policy_present;

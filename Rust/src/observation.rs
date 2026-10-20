@@ -164,6 +164,8 @@ pub struct TemporalWitness {
     clock: LocalClock,
     ledger: CreditLedger,
     seq: u64,
+    /// The instant of the last typed stamp, so a typed stamp never goes back in time.
+    last_instant: Option<crate::stamp::UtcInstant>,
 }
 
 impl TemporalWitness {
@@ -174,6 +176,7 @@ impl TemporalWitness {
             clock: LocalClock::new(10.0, 300.0),
             ledger: CreditLedger::new(peer_id, 300.0),
             seq: 0,
+            last_instant: None,
         }
     }
 
@@ -184,7 +187,78 @@ impl TemporalWitness {
             clock: LocalClock::new(config.drift_ppb, config.temperature_k),
             ledger: CreditLedger::new(config.peer_id, config.temperature_k),
             seq: 0,
+            last_instant: None,
         }
+    }
+
+    /// The witness of a stated configuration ([`crate::stamp::TemporalConfig`]): no drift or temperature is defaulted,
+    /// and the ledger's temperature is the lower end of the Policy interval (the end a lower bound uses).
+    ///
+    /// # Errors
+    ///
+    /// The configuration's typed refusal ([`crate::stamp::StampRefusal::Drift`] or `Temperature`).
+    pub fn from_config(
+        config: crate::stamp::TemporalConfig,
+    ) -> Result<Self, crate::stamp::StampRefusal> {
+        let c = config.checked()?;
+        Ok(Self {
+            clock: LocalClock::new(c.drift_ppb, c.temperature_lo_k),
+            ledger: CreditLedger::new(c.peer_id, c.temperature_lo_k),
+            seq: 0,
+            last_instant: None,
+        })
+    }
+
+    /// A typed stamp ([`crate::stamp::Stamp::UcrsTier2`]): the next sequence number, the wall instant, the clock's phase
+    /// entropy and the ledger's credit head (`None` while it holds no peer). Sequence numbers strictly increase and
+    /// instants never decrease.
+    ///
+    /// # Errors
+    ///
+    /// [`crate::stamp::StampRefusal::ClockUnreadable`], `ClockWentBack`, `SequenceExhausted` or `NonFinite`; a
+    /// refused stamp leaves the witness unchanged.
+    pub fn stamp_typed(&mut self) -> Result<crate::stamp::Stamp, crate::stamp::StampRefusal> {
+        use crate::stamp::{wall_now, Stamp, StampRefusal};
+        let now = wall_now()?;
+        if let Some(last) = self.last_instant {
+            if now < last {
+                return Err(StampRefusal::ClockWentBack { last, now });
+            }
+        }
+        let seq = self
+            .seq
+            .checked_add(1)
+            .ok_or(StampRefusal::SequenceExhausted)?;
+        let mut clock = self.clock.clone();
+        clock.update_uncertainty();
+        let phase = clock.phase_entropy_bits();
+        if !phase.is_finite() {
+            return Err(StampRefusal::NonFinite {
+                quantity: "phase entropy",
+            });
+        }
+        let credit_head = self
+            .ledger
+            .peers
+            .values()
+            .map(|p| p.credit_bits)
+            .reduce(f64::max);
+        if credit_head.is_some_and(|c| !c.is_finite()) {
+            return Err(StampRefusal::NonFinite {
+                quantity: "credit head",
+            });
+        }
+        let scale = WIRE_SCALE as f64;
+        self.clock = clock;
+        self.seq = seq;
+        self.last_instant = Some(now);
+        Ok(Stamp::UcrsTier2 {
+            ucrs_seq: seq,
+            observed_at_wall: now,
+            phase_entropy_bits_q: (phase * scale).round() as i64,
+            credit_head_bits_q: credit_head.map(|c| (c * scale).round() as i64),
+            scale: WIRE_SCALE,
+        })
     }
 
     /// Advance local clock uncertainty and emit a Tier-2 stamp.
