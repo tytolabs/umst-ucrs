@@ -26,6 +26,10 @@ name = "umst-ucrs"
 path = "src/main.rs"
 
 [[bin]]
+name = "umst-ucrs-clock-check"
+path = "src/bin/clock_check.rs"
+
+[[bin]]
 name = "umst-ucrs-p2p"
 path = "src/bin/p2p.rs"
 required-features = ["p2p"]

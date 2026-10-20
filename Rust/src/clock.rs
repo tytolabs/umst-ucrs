@@ -277,6 +277,127 @@ pub fn authenticate_clock(
     })
 }
 
+/// Why no reading exists at all: chrony could not be run.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ClockAbsent {
+    ChronyUnavailable { detail: String },
+}
+
+/// The failure of [`check_clock`]: nothing to read, or a reading refused.
+#[derive(Debug, Clone, PartialEq)]
+pub enum ClockCheckError {
+    Absent(ClockAbsent),
+    Refused(ClockRefusal),
+}
+
+/// Run `chronyc -c tracking` and `chronyc -c authdata` (the effect at the edge) and return their output.
+pub fn read_chrony(chronyc: &std::path::Path) -> Result<(String, String), ClockAbsent> {
+    let run = |sub: &str| -> Result<String, ClockAbsent> {
+        let out = std::process::Command::new(chronyc)
+            .args(["-c", sub])
+            .output()
+            .map_err(|e| ClockAbsent::ChronyUnavailable {
+                detail: e.to_string(),
+            })?;
+        if !out.status.success() {
+            return Err(ClockAbsent::ChronyUnavailable {
+                detail: String::from_utf8_lossy(&out.stderr).trim().to_string(),
+            });
+        }
+        Ok(String::from_utf8_lossy(&out.stdout).to_string())
+    };
+    Ok((run("tracking")?, run("authdata")?))
+}
+
+/// Read chrony and admit the system clock `local_unix_secs` or refuse it.
+pub fn check_clock(
+    chronyc: &std::path::Path,
+    local_unix_secs: i64,
+    policy: &ClockPolicy,
+) -> Result<AuthenticatedTime, ClockCheckError> {
+    let (tracking, authdata) = read_chrony(chronyc).map_err(ClockCheckError::Absent)?;
+    let t = parse_tracking_csv(&tracking).map_err(ClockCheckError::Refused)?;
+    let s = parse_authdata_csv(&authdata).map_err(ClockCheckError::Refused)?;
+    authenticate_clock(local_unix_secs, &t, &s, policy).map_err(ClockCheckError::Refused)
+}
+
+/// Which time-dependent gates to run on an admitted time: (observed, max age) and (issued, rotate after).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct TimeGateRequest {
+    pub age: Option<(i64, i64)>,
+    pub rotation: Option<(i64, i64)>,
+}
+
+/// The outcome of the requested gates on an admitted time.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TimeGateReport {
+    pub unix_secs: i64,
+    pub skew_secs: f64,
+    pub age: Option<Result<i64, StampRefusal>>,
+    pub rotation: Option<Result<bool, StampRefusal>>,
+}
+
+impl TimeGateReport {
+    /// Whether any requested gate refused.
+    #[must_use]
+    pub fn refused(&self) -> bool {
+        matches!(self.age, Some(Err(_))) || matches!(self.rotation, Some(Err(_)))
+    }
+
+    /// The report as one JSON object.
+    #[must_use]
+    pub fn to_json(&self) -> String {
+        let mut s = format!(
+            "{{\"authenticated\":true,\"unix_secs\":{},\"skew_secs\":{}",
+            self.unix_secs, self.skew_secs
+        );
+        match &self.age {
+            Some(Ok(a)) => s.push_str(&format!(",\"age_gate\":\"fresh\",\"age_secs\":{a}")),
+            Some(Err(e)) => s.push_str(&format!(
+                ",\"age_gate\":\"refused\",\"age_refusal\":\"{e:?}\""
+            )),
+            None => {}
+        }
+        match &self.rotation {
+            Some(Ok(due)) => s.push_str(&format!(",\"rotation_due\":{due}")),
+            Some(Err(e)) => s.push_str(&format!(
+                ",\"rotation\":\"refused\",\"rotation_refusal\":\"{e:?}\""
+            )),
+            None => {}
+        }
+        s.push('}');
+        s
+    }
+}
+
+/// Run the requested age gate and key rotation on an admitted time.
+#[must_use]
+pub fn run_time_gates(at: &AuthenticatedTime, req: &TimeGateRequest) -> TimeGateReport {
+    TimeGateReport {
+        unix_secs: at.unix_secs(),
+        skew_secs: at.skew_secs(),
+        age: req
+            .age
+            .map(|(observed, max_age)| at.fresh_within(observed, max_age)),
+        rotation: req
+            .rotation
+            .map(|(issued, after)| at.rotation_due(issued, after)),
+    }
+}
+
+/// A stable name for a refusal, for machine output.
+#[must_use]
+pub fn refusal_kind(r: &ClockRefusal) -> &'static str {
+    match r {
+        ClockRefusal::Unparsable { .. } => "unparsable",
+        ClockRefusal::NonFinite => "non_finite",
+        ClockRefusal::NotSynchronised => "not_synchronised",
+        ClockRefusal::NoNtsSource => "no_nts_source",
+        ClockRefusal::SkewAboveBound { .. } => "skew_above_bound",
+        ClockRefusal::DispersionAboveBound { .. } => "dispersion_above_bound",
+    }
+}
+
 /// A stamp refused against an authenticated time.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StampRefusal {

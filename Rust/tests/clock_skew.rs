@@ -4,8 +4,8 @@
 //! yields none: with the clock ten days off, the age gate and key rotation have nothing to decide on.
 
 use umst_ucrs::clock::{
-    authenticate_clock, parse_authdata_csv, parse_tracking_csv, AuthMode, ClockPolicy,
-    ClockRefusal, StampRefusal, DEFAULT_CLOCK_POLICY,
+    authenticate_clock, parse_authdata_csv, parse_tracking_csv, run_time_gates, AuthMode,
+    ClockPolicy, ClockRefusal, StampRefusal, TimeGateRequest, DEFAULT_CLOCK_POLICY,
 };
 
 const NOW: i64 = 1_792_000_000;
@@ -132,4 +132,93 @@ fn chrony_output_that_does_not_parse_is_a_typed_refusal_not_a_zero() {
         parse_authdata_csv("host"),
         Err(ClockRefusal::Unparsable { .. })
     ));
+}
+
+#[test]
+fn the_requested_gates_run_on_the_admitted_time_and_report_as_json() {
+    let t = parse_tracking_csv(&tracking(0.0, 0.01, "Normal")).unwrap();
+    let s = parse_authdata_csv(NTS_SOURCES).unwrap();
+    let at = authenticate_clock(NOW, &t, &s, &DEFAULT_CLOCK_POLICY).unwrap();
+    let none = run_time_gates(&at, &TimeGateRequest::default());
+    assert!(!none.refused() && none.age.is_none() && none.rotation.is_none());
+    let ok = run_time_gates(
+        &at,
+        &TimeGateRequest {
+            age: Some((NOW - 60, 3600)),
+            rotation: Some((NOW - 100, 50)),
+        },
+    );
+    assert!(!ok.refused());
+    let json = ok.to_json();
+    assert!(
+        json.contains("\"age_gate\":\"fresh\"") && json.contains("\"rotation_due\":true"),
+        "{json}"
+    );
+    let stale = run_time_gates(
+        &at,
+        &TimeGateRequest {
+            age: Some((NOW - 7200, 3600)),
+            rotation: None,
+        },
+    );
+    assert!(stale.refused());
+    assert!(stale.to_json().contains("\"age_gate\":\"refused\""));
+    let future = run_time_gates(
+        &at,
+        &TimeGateRequest {
+            age: None,
+            rotation: Some((NOW + 10, 50)),
+        },
+    );
+    assert!(future.refused());
+}
+
+#[cfg(unix)]
+#[test]
+fn the_clock_check_binary_exits_by_verdict() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = std::env::temp_dir().join(format!("umst_ucrs_clock_check_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let write = |name: &str, offset: &str| {
+        let p = dir.join(name);
+        let body = format!(
+            "#!/bin/sh\ncase \"$2\" in\n  tracking) echo '{}' ;;\n  authdata) echo 'ntp.example.test,NTS,1,15,256,100,0,0,8,100' ;;\n  *) exit 2 ;;\nesac\n",
+            tracking(offset.parse().unwrap(), 0.01, "Normal")
+        );
+        std::fs::write(&p, body).unwrap();
+        std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+        p
+    };
+    let run_with = |chronyc: &std::path::Path, extra: &[String]| {
+        std::process::Command::new(env!("CARGO_BIN_EXE_umst-ucrs-clock-check"))
+            .arg("--chronyc")
+            .arg(chronyc)
+            .args(extra)
+            .output()
+            .unwrap()
+    };
+    let run = |chronyc: &std::path::Path| run_with(chronyc, &[]);
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs() as i64;
+    let args = |observed: i64| -> Vec<String> {
+        [
+            "--observed".to_string(),
+            observed.to_string(),
+            "--max-age-secs".to_string(),
+            "3600".to_string(),
+        ]
+        .to_vec()
+    };
+    let good = write("good", "0.0001");
+    assert_eq!(run_with(&good, &args(now - 60)).status.code(), Some(0));
+    assert_eq!(
+        run_with(&good, &args(now - 7200)).status.code(),
+        Some(1),
+        "a stale stamp fails the gate"
+    );
+    assert_eq!(run(&good).status.code(), Some(0));
+    assert_eq!(run(&write("skewed", "864000.0")).status.code(), Some(1));
+    assert_eq!(run(&dir.join("absent")).status.code(), Some(3));
 }
