@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Santosh Prabhu Shenbagamoorthy and Santhosh Shyamsundar
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! The gluing of the design sheaf is computed from each section's admissibility flag and margin;
-//! no label exempts a section.
+//! The sheaf gluing computes the jump of each section: a section glues when its admissibility flag
+//! holds and its margin is non-negative, so a negative margin is a jump that does not glue and no
+//! label exempts a section.
 
 use umst_ucrs::shared_types::design_sheaf::{
     sections_glue, spine_admissible_under_gluing, DesignSheafOverSpine, SheafSection,
