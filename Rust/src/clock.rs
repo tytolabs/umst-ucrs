@@ -101,6 +101,240 @@ impl LocalClock {
     }
 }
 
+// ---------------------------------------------------------------------------------------------
+// Authenticated time: a reading chrony reports under NTS, refused when skewed or unsynchronised.
+// ---------------------------------------------------------------------------------------------
+
+/// Policy bounds on a clock reading. These are choices, counted apart from physics: the skew bound
+/// is far above NTS accuracy and far below the day-scale ages that gates decide on.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ClockPolicy {
+    /// Largest accepted absolute offset between the system clock and NTP time, in seconds.
+    pub max_skew_secs: f64,
+    /// Largest accepted root dispersion (the reading's own uncertainty), in seconds.
+    pub max_root_dispersion_secs: f64,
+}
+
+/// The default clock policy: 5 s of skew, 1 s of root dispersion.
+pub const DEFAULT_CLOCK_POLICY: ClockPolicy = ClockPolicy {
+    max_skew_secs: 5.0,
+    max_root_dispersion_secs: 1.0,
+};
+
+/// One reading of `chronyc -c tracking`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TrackingReading {
+    pub stratum: u8,
+    /// Offset of the system clock from NTP time, seconds (sign is not used: skew is |offset|).
+    pub system_offset_secs: f64,
+    pub root_dispersion_secs: f64,
+    /// Leap status is anything but `Not synchronised`.
+    pub synchronised: bool,
+}
+
+/// How a time source is authenticated (`chronyc -c authdata`, column `Mode`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AuthMode {
+    None,
+    SymmetricKey,
+    Nts,
+}
+
+/// One source of `chronyc -c authdata`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AuthSource {
+    pub name: String,
+    pub mode: AuthMode,
+}
+
+/// Why a clock reading is refused. A refusal is a value: no consumer receives a time from it.
+#[derive(Debug, Clone, PartialEq)]
+pub enum ClockRefusal {
+    /// The chrony output did not parse; `what` names the part.
+    Unparsable {
+        what: &'static str,
+    },
+    /// A number in the reading is not finite.
+    NonFinite,
+    /// chrony reports no synchronisation.
+    NotSynchronised,
+    /// No source is authenticated with NTS.
+    NoNtsSource,
+    SkewAboveBound {
+        skew_secs: f64,
+        bound_secs: f64,
+    },
+    DispersionAboveBound {
+        dispersion_secs: f64,
+        bound_secs: f64,
+    },
+}
+
+/// `chronyc -c tracking`: refid, name, stratum, reference time, system offset, last offset, rms
+/// offset, frequency, residual frequency, skew, root delay, root dispersion, update interval, leap.
+pub fn parse_tracking_csv(csv: &str) -> Result<TrackingReading, ClockRefusal> {
+    let line = csv
+        .lines()
+        .find(|l| !l.trim().is_empty())
+        .ok_or(ClockRefusal::Unparsable {
+            what: "tracking: empty",
+        })?;
+    let f: Vec<&str> = line.split(',').map(str::trim).collect();
+    if f.len() < 14 {
+        return Err(ClockRefusal::Unparsable {
+            what: "tracking: fewer than 14 fields",
+        });
+    }
+    let stratum = f[2].parse::<u8>().map_err(|_| ClockRefusal::Unparsable {
+        what: "tracking: stratum",
+    })?;
+    let num = |i: usize, what: &'static str| -> Result<f64, ClockRefusal> {
+        let v = f[i]
+            .parse::<f64>()
+            .map_err(|_| ClockRefusal::Unparsable { what })?;
+        if v.is_finite() {
+            Ok(v)
+        } else {
+            Err(ClockRefusal::NonFinite)
+        }
+    };
+    Ok(TrackingReading {
+        stratum,
+        system_offset_secs: num(4, "tracking: system offset")?,
+        root_dispersion_secs: num(11, "tracking: root dispersion")?,
+        synchronised: !f[13].eq_ignore_ascii_case("Not synchronised"),
+    })
+}
+
+/// `chronyc -c authdata`: name, mode (`None`, `Key` or `NTS`), then key and cookie columns.
+pub fn parse_authdata_csv(csv: &str) -> Result<Vec<AuthSource>, ClockRefusal> {
+    let mut out = Vec::new();
+    for line in csv.lines().filter(|l| !l.trim().is_empty()) {
+        let f: Vec<&str> = line.split(',').map(str::trim).collect();
+        if f.len() < 2 {
+            return Err(ClockRefusal::Unparsable {
+                what: "authdata: fewer than 2 fields",
+            });
+        }
+        let mode = match f[1] {
+            m if m.eq_ignore_ascii_case("NTS") => AuthMode::Nts,
+            m if m.eq_ignore_ascii_case("Key") => AuthMode::SymmetricKey,
+            m if m.eq_ignore_ascii_case("None") => AuthMode::None,
+            _ => {
+                return Err(ClockRefusal::Unparsable {
+                    what: "authdata: mode",
+                })
+            }
+        };
+        out.push(AuthSource {
+            name: f[0].to_string(),
+            mode,
+        });
+    }
+    Ok(out)
+}
+
+/// A time whose skew is within the policy bound under an NTS-authenticated, synchronised chrony.
+/// It can be made only by [`authenticate_clock`]; a time-dependent decision takes one.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct AuthenticatedTime {
+    unix_secs: i64,
+    skew_secs: f64,
+}
+
+/// Admit the system clock reading `local_unix_secs` or refuse it.
+pub fn authenticate_clock(
+    local_unix_secs: i64,
+    tracking: &TrackingReading,
+    sources: &[AuthSource],
+    policy: &ClockPolicy,
+) -> Result<AuthenticatedTime, ClockRefusal> {
+    if !tracking.system_offset_secs.is_finite() || !tracking.root_dispersion_secs.is_finite() {
+        return Err(ClockRefusal::NonFinite);
+    }
+    if !tracking.synchronised {
+        return Err(ClockRefusal::NotSynchronised);
+    }
+    if !sources.iter().any(|s| s.mode == AuthMode::Nts) {
+        return Err(ClockRefusal::NoNtsSource);
+    }
+    let skew = tracking.system_offset_secs.abs();
+    if skew > policy.max_skew_secs {
+        return Err(ClockRefusal::SkewAboveBound {
+            skew_secs: skew,
+            bound_secs: policy.max_skew_secs,
+        });
+    }
+    if tracking.root_dispersion_secs > policy.max_root_dispersion_secs {
+        return Err(ClockRefusal::DispersionAboveBound {
+            dispersion_secs: tracking.root_dispersion_secs,
+            bound_secs: policy.max_root_dispersion_secs,
+        });
+    }
+    Ok(AuthenticatedTime {
+        unix_secs: local_unix_secs,
+        skew_secs: skew,
+    })
+}
+
+/// A stamp refused against an authenticated time.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StampRefusal {
+    /// The stamp lies after now: it was made by a clock ahead of this one.
+    InFuture {
+        ahead_secs: i64,
+    },
+    TooOld {
+        age_secs: i64,
+        max_age_secs: i64,
+    },
+}
+
+impl AuthenticatedTime {
+    #[must_use]
+    pub const fn unix_secs(&self) -> i64 {
+        self.unix_secs
+    }
+
+    /// The skew that was admitted, seconds.
+    #[must_use]
+    pub const fn skew_secs(&self) -> f64 {
+        self.skew_secs
+    }
+
+    /// Age gate: a stamp is accepted when it is not in the future and not older than `max_age_secs`.
+    pub fn fresh_within(
+        &self,
+        observed_unix_secs: i64,
+        max_age_secs: i64,
+    ) -> Result<i64, StampRefusal> {
+        let age = self.unix_secs.saturating_sub(observed_unix_secs);
+        if age < 0 {
+            return Err(StampRefusal::InFuture { ahead_secs: -age });
+        }
+        if age > max_age_secs {
+            return Err(StampRefusal::TooOld {
+                age_secs: age,
+                max_age_secs,
+            });
+        }
+        Ok(age)
+    }
+
+    /// Key rotation: whether a key issued at `issued_unix_secs` is due after `rotate_after_secs`.
+    pub fn rotation_due(
+        &self,
+        issued_unix_secs: i64,
+        rotate_after_secs: i64,
+    ) -> Result<bool, StampRefusal> {
+        let age = self.unix_secs.saturating_sub(issued_unix_secs);
+        if age < 0 {
+            return Err(StampRefusal::InFuture { ahead_secs: -age });
+        }
+        Ok(age >= rotate_after_secs)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
