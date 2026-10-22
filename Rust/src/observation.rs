@@ -209,17 +209,29 @@ impl TemporalWitness {
         })
     }
 
-    /// A typed stamp ([`crate::stamp::Stamp::UcrsTier2`]): the next sequence number, the wall instant, the clock's phase
+    /// A typed stamp at the wall clock: [`Self::stamp_typed_at`] over the instant [`crate::stamp::wall_now`] reads, the
+    /// one place the system clock is read.
+    ///
+    /// # Errors
+    ///
+    /// [`crate::stamp::StampRefusal::ClockUnreadable`] or the refusal of [`Self::stamp_typed_at`].
+    pub fn stamp_typed(&mut self) -> Result<crate::stamp::Stamp, crate::stamp::StampRefusal> {
+        self.stamp_typed_at(crate::stamp::wall_now()?)
+    }
+
+    /// A typed stamp ([`crate::stamp::Stamp::UcrsTier2`]) at the clock reading `now`: the next sequence number, the wall instant, the clock's phase
     /// entropy and the ledger's credit head (`None` while it holds no peer). Sequence numbers strictly increase and
     /// instants never decrease.
     ///
     /// # Errors
     ///
-    /// [`crate::stamp::StampRefusal::ClockUnreadable`], `ClockWentBack`, `SequenceExhausted` or `NonFinite`; a
-    /// refused stamp leaves the witness unchanged.
-    pub fn stamp_typed(&mut self) -> Result<crate::stamp::Stamp, crate::stamp::StampRefusal> {
-        use crate::stamp::{wall_now, Stamp, StampRefusal};
-        let now = wall_now()?;
+    /// [`crate::stamp::StampRefusal::ClockWentBack`] for a reading earlier than the last stamp (an equal reading is
+    /// admitted), `SequenceExhausted` or `NonFinite`; a refused stamp leaves the witness unchanged.
+    pub fn stamp_typed_at(
+        &mut self,
+        now: crate::stamp::UtcInstant,
+    ) -> Result<crate::stamp::Stamp, crate::stamp::StampRefusal> {
+        use crate::stamp::{Stamp, StampRefusal};
         if let Some(last) = self.last_instant {
             if now < last {
                 return Err(StampRefusal::ClockWentBack { last, now });
