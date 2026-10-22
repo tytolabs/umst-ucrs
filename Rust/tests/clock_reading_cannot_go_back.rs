@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Santhosh Shyamsundar and Santosh Prabhu Shenbagamoorthy
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! The stamp of a temporal witness takes its clock reading as an argument, so the refusal of a clock that went back
-//! is testable: a reading earlier than the last stamp is a typed `ClockWentBack` that leaves the witness as it was, and
+//! A clock reading cannot go back. The stamp of a temporal witness takes its clock reading as an argument, so the
+//! refusal of a clock that went back is testable: a reading earlier than the last stamp is a typed `ClockWentBack` that leaves the witness as it was, and
 //! an equal or later reading advances the sequence.
 
 use umst_ucrs::observation::TemporalWitness;
