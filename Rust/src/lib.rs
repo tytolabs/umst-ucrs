@@ -19,6 +19,13 @@ pub mod crypto;
 pub mod decision_tree;
 /// Design sheaf facets — spine as time-axis (section / gluing / restriction / cohomology).
 pub mod design_sheaf;
+/// First Frugal Foundation Unit composed over UCRS (`FFU-1-CLOCK-UNIT`, `FFU-2-EVIDENCE-RETURN`).
+pub mod ffu_clock_unit;
+pub use ffu_clock_unit::{
+    ClockAction, ClockCandidate, ClockEvidence, ClockObservationRefusal, ClockOriginWireRef,
+    ClockStepReceipt, ClockUnit, ClockUnitRefusal, OriginKind, SpineEvidenceLog,
+    SpineEvidenceWriter, SpineId,
+};
 /// Frame / spine contract — cast funicular as degenerate 2-vertebra trajectory.
 pub mod frame_spine;
 pub mod gate;
