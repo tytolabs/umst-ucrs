@@ -32,6 +32,7 @@ pub use gossip_mesh_census::{
     UcrsUrgeGossipComposeProbe, UrgeHistoryMeshConsumer,
 };
 pub mod landauer;
+pub mod link_path;
 /// LIB-ADOPT-A-LANDAUER — UCRS pattern SSOT adoption witness (P1542 B4).
 pub mod landauer_adopt;
 #[cfg(feature = "a7-4")]
@@ -41,6 +42,7 @@ pub mod landauer_global;
 pub mod observation;
 /// P2P gossip types + gate-guarded sync hook (no libp2p in default builds).
 pub mod p2p;
+pub mod presence;
 pub mod rapl;
 /// Consumer contract facade — observation, accept, wire, crypto, cast spine (Wave 0).
 pub mod shared_types;
