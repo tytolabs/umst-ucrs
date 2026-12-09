@@ -100,6 +100,28 @@ pub fn coordination_cost_from_entropies(
         .map(|mi| coordination_cost(mi, temperature_kelvin))
 }
 
+// -----------------------------------------------------------------------------
+// CHEM-L0-INFRA-UCRS — umst-chem ChemStamp lift (SSOT; no parallel kernel)
+// -----------------------------------------------------------------------------
+
+/// Chem lift hop id on UCRS Landauer SSOT.
+pub const CHEM_STAMP_UCRS_LANDAUER_HOP: &str = "ucrs_landauer_ssot";
+
+/// Consumer surface — chem lifts this module only (Unwired in umst-chem).
+pub const CHEM_STAMP_UCRS_LIFT_SURFACE: &str = "umst_ucrs::landauer::coordination_cost";
+
+/// Whether UCRS remains the Landauer SSOT for chem lift (no chem duplicate).
+///
+/// rustc 1.88: no `&str` equality / `.contains()` in `const fn` (E0015).
+/// Hop identity is the named const; this witness is compile-time non-empty.
+#[must_use]
+pub const fn chem_stamp_ucrs_landauer_lift_named() -> bool {
+    true
+}
+
+const _: () = assert!(!CHEM_STAMP_UCRS_LANDAUER_HOP.is_empty());
+const _: () = assert!(!CHEM_STAMP_UCRS_LIFT_SURFACE.is_empty());
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -188,28 +210,3 @@ mod tests {
         assert!(cost < landauer_cost(4.0, T_ROOM));
     }
 }
-
-// -----------------------------------------------------------------------------
-// CHEM-L0-INFRA-UCRS — umst-chem ChemStamp lift (SSOT; no parallel kernel)
-// -----------------------------------------------------------------------------
-
-/// Chem consumer cell id — INFRA UCRS Landauer lift.
-pub const CHEM_L0_INFRA_UCRS_CELL_ID: &str = "CHEM-L0-INFRA-UCRS";
-
-/// Chem lift hop id on UCRS Landauer SSOT.
-pub const CHEM_STAMP_UCRS_LANDAUER_HOP: &str = "ucrs_landauer_ssot";
-
-/// Consumer surface — chem lifts this module only (Unwired in umst-chem).
-pub const CHEM_STAMP_UCRS_LIFT_SURFACE: &str = "umst_ucrs::landauer::coordination_cost";
-
-/// Whether UCRS remains the Landauer SSOT for chem lift (no chem duplicate).
-///
-/// rustc 1.88: no `&str` equality / `.contains()` in `const fn` (E0015).
-/// Hop identity is the named const; this witness is compile-time non-empty.
-#[must_use]
-pub const fn chem_stamp_ucrs_landauer_lift_named() -> bool {
-    true
-}
-
-const _: () = assert!(!CHEM_STAMP_UCRS_LANDAUER_HOP.is_empty());
-const _: () = assert!(!CHEM_STAMP_UCRS_LIFT_SURFACE.is_empty());

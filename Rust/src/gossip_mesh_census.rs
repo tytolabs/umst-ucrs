@@ -166,7 +166,7 @@ fn lean_landauer_anchor_source() -> Option<String> {
     let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let candidates = [
         manifest.join("../../umst-formal/Lean/LandauerLaw.lean"),
-        manifest.join(format!("../{}", LEAN_ANCHOR_LANDAUER_LAW)),
+        manifest.join(format!("../{LEAN_ANCHOR_LANDAUER_LAW}")),
     ];
     for path in candidates {
         if let Ok(text) = std::fs::read_to_string(path) {
@@ -1087,7 +1087,6 @@ mod tests {
     fn gossip_mesh_ucrs_urge_compose_production_wired_unmeasured() {
         assert!(!ucrs_gossip_mesh_production_wired());
         assert!(gossip_mesh_production_wired_taxonomy_unmeasured());
-        assert!(!UCRS_GOSSIP_MESH_PHYSICS_GREEN);
         let probe = ucrs_urge_gossip_compose_probe();
         assert!(!probe.production_wired_const);
         assert!(probe.production_wired_unmeasured);

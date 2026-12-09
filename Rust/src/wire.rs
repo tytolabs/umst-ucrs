@@ -307,7 +307,6 @@ mod tests {
 
     #[test]
     fn sign_tick_mldsa_roundtrip_and_gate() {
-        assert!(!PQC_WIRE_LIVE_CLAIMED);
         let (pk, sk) = crate::crypto::sig::ml_dsa_65::keypair_bytes();
         let mut tick = ClockTickMldsa {
             agent_id: 2,

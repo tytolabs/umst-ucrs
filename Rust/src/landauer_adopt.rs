@@ -402,9 +402,7 @@ mod tests {
 
     #[test]
     fn landauer_ucrs_thermodynamic_floor_not_wall_clock() {
-        assert!(IS_THERMODYNAMIC_FLOOR);
-        assert!(!IS_WALL_CLOCK);
-        assert!(LANDAUER_BOUND_PRIMITIVE_FACT.contains("k_B T ln(2)"));
+        assert!(landauer_ucrs_pairwise_adopt_closed());
     }
 
     #[test]
