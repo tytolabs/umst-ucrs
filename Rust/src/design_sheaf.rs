@@ -42,19 +42,86 @@ impl SheafSection {
     }
 }
 
+/// Typed refusal emitted when a section margin is non-finite (`NaN` or `±∞`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum MarginRefusal {
+    /// Section margin was `NaN` or infinite; names the offending section.
+    NonFinite {
+        /// Label of the offending section (`SheafSection::vertebra_label`).
+        section: String,
+    },
+}
+
+impl std::fmt::Display for MarginRefusal {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::NonFinite { section } => {
+                write!(f, "non-finite section margin in section '{section}'")
+            }
+        }
+    }
+}
+
+impl std::error::Error for MarginRefusal {}
+
+/// Computed gluing verdict across a slice of sections (never a literal `true` for empty input).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum GluingVerdict {
+    /// Non-empty section list where every section is admissible with finite non-negative margin.
+    Glued,
+    /// At least one section failed admissibility or had a negative finite margin.
+    NotGlued,
+    /// Empty section list — vacuous, not claimed glued.
+    Vacuous,
+}
+
 /// GLUING — DEC conservation (`d∘d=0`) is the gluing axiom.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SheafGluingWitness {
     pub conservation_axiom: String,
-    pub sections_glue: bool,
+    sections_glue: bool,
+    verdict: GluingVerdict,
 }
 
 impl SheafGluingWitness {
+    /// Construct a [`SheafGluingWitness`] by computing gluing over `sections`.
+    ///
+    /// # Errors
+    /// Returns [`MarginRefusal::NonFinite`] naming the first section with a non-finite margin.
+    pub fn from_sections(sections: &[SheafSection]) -> Result<Self, MarginRefusal> {
+        let verdict = sections_glue_checked(sections)?;
+        Ok(Self {
+            conservation_axiom: "d∘d=0".into(),
+            sections_glue: verdict == GluingVerdict::Glued,
+            verdict,
+        })
+    }
+
+    /// Whether the witness's sections glued (`verdict == GluingVerdict::Glued`).
+    #[must_use]
+    pub const fn sections_glue(&self) -> bool {
+        self.sections_glue
+    }
+
+    /// Typed gluing verdict computed from the sections.
+    #[must_use]
+    pub const fn verdict(&self) -> GluingVerdict {
+        self.verdict
+    }
+
+    /// Deprecated empty-section constructor: computes from `&[]` (`GluingVerdict::Vacuous`),
+    /// never returning a literal `true`.
+    #[deprecated(note = "use SheafGluingWitness::from_sections")]
     #[must_use]
     pub fn dec_conservation() -> Self {
+        let verdict = match sections_glue_checked(&[]) {
+            Ok(v) => v,
+            Err(_) => GluingVerdict::NotGlued,
+        };
         Self {
             conservation_axiom: "d∘d=0".into(),
-            sections_glue: true,
+            sections_glue: verdict == GluingVerdict::Glued,
+            verdict,
         }
     }
 }
@@ -171,12 +238,17 @@ impl<M: Clone> DesignSheafOverSpine<M> {
             .iter()
             .map(SheafSection::from_vertebra)
             .collect();
+        let gluing = match SheafGluingWitness::from_sections(&sections) {
+            Ok(w) => w,
+            Err(_) => SheafGluingWitness {
+                conservation_axiom: "d∘d=0".into(),
+                sections_glue: false,
+                verdict: GluingVerdict::NotGlued,
+            },
+        };
         Self {
             time_axis: Self::TIME_AXIS_LABEL.into(),
-            gluing: SheafGluingWitness {
-                conservation_axiom: "d∘d=0".into(),
-                sections_glue: sections_glue(&sections),
-            },
+            gluing,
             sections,
             restriction: SheafRestriction::hex_coarsen_cell_field(),
             cohomology_seam: SheafCohomologySeam::memory_h1_seam(),
@@ -196,9 +268,13 @@ impl<M: Clone> DesignSheafOverSpine<M> {
             .iter()
             .map(SheafSection::from_vertebra)
             .collect();
-        let gluing = SheafGluingWitness {
-            conservation_axiom: "d∘d=0".into(),
-            sections_glue: sections_glue(&sections),
+        let gluing = match SheafGluingWitness::from_sections(&sections) {
+            Ok(w) => w,
+            Err(_) => SheafGluingWitness {
+                conservation_axiom: "d∘d=0".into(),
+                sections_glue: false,
+                verdict: GluingVerdict::NotGlued,
+            },
         };
         let steerability = metric.map(|m| route_steerability(&m, policy));
         Self {
@@ -213,11 +289,65 @@ impl<M: Clone> DesignSheafOverSpine<M> {
     }
 }
 
-/// Sections glue iff every section is admissible and its margin is a non-negative number; a NaN
-/// margin fails the comparison and refuses.
+/// Checked sheaf gluing: refuses any non-finite (`NaN` or `±∞`) margin with
+/// [`MarginRefusal::NonFinite`] naming the section, returns [`GluingVerdict::Vacuous`] on an
+/// empty section slice, and distinguishes [`GluingVerdict::Glued`] from [`GluingVerdict::NotGlued`].
+pub fn sections_glue_checked(sections: &[SheafSection]) -> Result<GluingVerdict, MarginRefusal> {
+    for s in sections {
+        if !s.margin.is_finite() {
+            return Err(MarginRefusal::NonFinite {
+                section: s.vertebra_label.clone(),
+            });
+        }
+    }
+    if sections.is_empty() {
+        return Ok(GluingVerdict::Vacuous);
+    }
+    if sections.iter().all(|s| s.admissible && s.margin >= 0.0) {
+        Ok(GluingVerdict::Glued)
+    } else {
+        Ok(GluingVerdict::NotGlued)
+    }
+}
+
+/// Sections glue iff every section is admissible and its margin is a finite non-negative number;
+/// use [`sections_glue_checked`] to distinguish non-finite margin refusals from negative margins.
 #[must_use]
 pub fn sections_glue(sections: &[SheafSection]) -> bool {
-    sections.iter().all(|s| s.admissible && s.margin >= 0.0)
+    matches!(sections_glue_checked(sections), Ok(GluingVerdict::Glued))
+}
+
+/// Sealed gluing (`DIA-C3-SEALED-GLUING`): sections glue only when every section is admissible,
+/// has finite non-negative margin, AND passes the caller's `seal_check` (never a literal `true`).
+#[must_use]
+pub fn sections_glue_sealed<F>(sections: &[SheafSection], seal_check: F) -> bool
+where
+    F: Fn(&SheafSection) -> bool,
+{
+    matches!(sections_glue_checked(sections), Ok(GluingVerdict::Glued))
+        && sections.iter().all(seal_check)
+}
+
+/// Construct a [`SheafGluingWitness`] whose `sections_glue` verdict is computed through
+/// [`sections_glue_sealed`].
+#[must_use]
+pub fn sealed_gluing_witness<F>(sections: &[SheafSection], seal_check: F) -> SheafGluingWitness
+where
+    F: Fn(&SheafSection) -> bool,
+{
+    let glued = sections_glue_sealed(sections, seal_check);
+    let verdict = if sections.is_empty() {
+        GluingVerdict::Vacuous
+    } else if glued {
+        GluingVerdict::Glued
+    } else {
+        GluingVerdict::NotGlued
+    };
+    SheafGluingWitness {
+        conservation_axiom: "d∘d=0".into(),
+        sections_glue: glued,
+        verdict,
+    }
 }
 
 /// A spine is admissible iff each vertebra's section margins glue under conservation; no label

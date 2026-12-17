@@ -5,7 +5,8 @@
 //! label exempts a section.
 
 use umst_ucrs::shared_types::design_sheaf::{
-    sections_glue, spine_admissible_under_gluing, DesignSheafOverSpine, SheafSection,
+    sections_glue, sections_glue_checked, spine_admissible_under_gluing, DesignSheafOverSpine,
+    GluingVerdict, MarginRefusal, SheafGluingWitness, SheafSection,
 };
 use umst_ucrs::shared_types::frame_spine::{
     Frame, MaterialState, Spine, SpineTime, Vertebra, VertebraGateVerdict,
@@ -41,14 +42,14 @@ fn formwork_strike_with_negative_margin_is_refused_and_non_negative_margin_glues
     assert!(
         !DesignSheafOverSpine::<()>::from_spine(&refused)
             .gluing
-            .sections_glue
+            .sections_glue()
     );
     let glued = spine(vec![vertebra(SpineTime::origin(), true, 0.25)]);
     assert!(spine_admissible_under_gluing(&glued));
     assert!(
         DesignSheafOverSpine::<()>::from_spine(&glued)
             .gluing
-            .sections_glue
+            .sections_glue()
     );
 }
 
@@ -67,7 +68,43 @@ fn a_flag_without_margin_and_a_margin_without_flag_both_refuse() {
 }
 
 #[test]
-fn a_nan_margin_refuses() {
+fn a_nan_margin_refuses_with_typed_margin_refusal_distinct_from_negative_margin() {
+    let nan_section = SheafSection {
+        vertebra_label: "strike-nan".into(),
+        admissible: true,
+        margin: f64::NAN,
+        verdict_label: "section".into(),
+    };
+    assert_eq!(
+        sections_glue_checked(&[nan_section.clone()]),
+        Err(MarginRefusal::NonFinite {
+            section: "strike-nan".into()
+        })
+    );
+    assert_eq!(
+        SheafGluingWitness::from_sections(&[nan_section]),
+        Err(MarginRefusal::NonFinite {
+            section: "strike-nan".into()
+        })
+    );
+
+    let neg_section = SheafSection {
+        vertebra_label: "strike-neg".into(),
+        admissible: true,
+        margin: -0.25,
+        verdict_label: "section".into(),
+    };
+    assert_eq!(
+        sections_glue_checked(&[neg_section]),
+        Ok(GluingVerdict::NotGlued)
+    );
+
+    // Empty section list is typed Vacuous, never literal true.
+    let empty_witness =
+        SheafGluingWitness::from_sections(&[]).expect("empty sections produce vacuous witness");
+    assert_eq!(empty_witness.verdict(), GluingVerdict::Vacuous);
+    assert!(!empty_witness.sections_glue());
+
     assert!(!spine_admissible_under_gluing(&spine(vec![vertebra(
         SpineTime::service(),
         true,

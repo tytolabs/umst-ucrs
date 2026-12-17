@@ -34,19 +34,20 @@ fn minimal_spine() -> Spine {
 
 #[test]
 fn shared_types_design_sheaf_morphisms_constructors() {
-    let gluing = SheafGluingWitness::dec_conservation();
-    assert_eq!(gluing.conservation_axiom, "d∘d=0");
-    assert!(gluing.sections_glue);
-
     let spine = minimal_spine();
     let section = SheafSection::from_vertebra(&spine.vertebrae[0]);
     assert!(section.admissible);
     assert_eq!(section.verdict_label, "ok");
 
+    let gluing =
+        SheafGluingWitness::from_sections(&[section]).expect("finite section builds witness");
+    assert_eq!(gluing.conservation_axiom, "d∘d=0");
+    assert!(gluing.sections_glue());
+
     let sheaf = DesignSheafOverSpine::<()>::from_spine(&spine);
     assert_eq!(sheaf.time_axis, DesignSheafOverSpine::<()>::TIME_AXIS_LABEL);
     assert_eq!(sheaf.sections.len(), 2);
-    assert!(sheaf.gluing.sections_glue);
+    assert!(sheaf.gluing.sections_glue());
     assert!(spine_admissible_under_gluing(&spine));
 }
 
