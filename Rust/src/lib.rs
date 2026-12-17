@@ -13,7 +13,6 @@ pub mod accept;
 pub mod clock;
 pub mod credit;
 /// S-0 crypto parity — PQC reference (`umst_math::crypto` mirror).
-#[allow(missing_docs)]
 pub mod crypto;
 /// Cast spine decision tree — steerability branches for agent episodes.
 pub mod decision_tree;
@@ -54,6 +53,8 @@ pub mod rapl;
 /// Consumer contract facade — observation, accept, wire, crypto, cast spine (Wave 0).
 pub mod shared_types;
 pub mod stamp;
+/// Monotone UCRS-stamped intervals with exact-rational `Δt` and phase-uncertainty enclosure.
+pub mod stamped_interval;
 pub mod telemetry;
 /// AC21 — UARCS-004 policy-present deepen (`present_wired` false unless measured).
 pub mod uarcs_004_policy_present;

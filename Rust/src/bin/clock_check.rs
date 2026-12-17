@@ -16,6 +16,8 @@ use umst_ucrs::design_sheaf::{
     sealed_gluing_witness, sections_glue_checked, sections_glue_sealed, GluingVerdict,
     MarginRefusal, SheafGluingWitness, SheafSection,
 };
+use umst_ucrs::observation::{StampTier, UcrsObservedAt};
+use umst_ucrs::stamped_interval::StampedInterval;
 
 fn flag<'a>(args: &'a [String], name: &str) -> Option<&'a str> {
     args.iter()
@@ -30,6 +32,60 @@ fn pair(args: &[String], a: &str, b: &str) -> Option<(i64, i64)> {
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().map(String::as_str) == Some("--stamped-interval") {
+        let Some((s_seq, e_seq)) = pair(&args, "--start-seq", "--end-seq") else {
+            eprintln!("usage: --stamped-interval --start-seq N --end-seq N --start-ms N --end-ms N --uncertainty-ms N");
+            return ExitCode::from(2);
+        };
+        let Some((s_ms, e_ms)) = pair(&args, "--start-ms", "--end-ms") else {
+            eprintln!("usage: --stamped-interval --start-ms N --end-ms N");
+            return ExitCode::from(2);
+        };
+        let Some(unc_ms) = flag(&args, "--uncertainty-ms").and_then(|s| s.parse::<i128>().ok())
+        else {
+            eprintln!("usage: --stamped-interval --uncertainty-ms N");
+            return ExitCode::from(2);
+        };
+        let (Ok(s_seq), Ok(e_seq), Ok(s_ms), Ok(e_ms)) = (
+            u64::try_from(s_seq),
+            u64::try_from(e_seq),
+            u64::try_from(s_ms),
+            u64::try_from(e_ms),
+        ) else {
+            return ExitCode::from(1);
+        };
+        let mk = |seq, ms| UcrsObservedAt {
+            stamp_tier: StampTier::UcrsTier2,
+            ucrs_seq: Some(seq),
+            phase_entropy_bits_q: None,
+            phase_entropy_bits_scale: None,
+            credit_head_bits_q: None,
+            credit_head_bits_scale: None,
+            wall_ms: Some(ms),
+        };
+        let Ok(unc_s) = umst_math::exact::Rational::new(unc_ms, 1_000) else {
+            return ExitCode::from(1);
+        };
+        return match StampedInterval::new(mk(s_seq, s_ms), mk(e_seq, e_ms), unc_s) {
+            Ok(iv) => {
+                let (lo, hi) = iv.dt_bounds();
+                println!(
+                    "stamped_interval start={:?} end={:?} dt={} lo={} hi={} enc={:?}",
+                    iv.start().ucrs_seq,
+                    iv.end().ucrs_seq,
+                    iv.dt_s(),
+                    lo,
+                    hi,
+                    iv.enclosure()
+                );
+                ExitCode::SUCCESS
+            }
+            Err(e) => {
+                eprintln!("stamped_interval refused: {e:?}");
+                ExitCode::from(1)
+            }
+        };
+    }
     if args.first().map(String::as_str) == Some("--sealed-gluing-probe") {
         let s = SheafSection {
             vertebra_label: "probe".to_owned(),
