@@ -85,29 +85,94 @@ pub fn read_package_energy() -> Result<EnergyReading, RaplError> {
     }
 }
 
-/// macOS fallback: parse cumulative package energy from `powermetrics` (requires root).
+/// One power sample over a measured interval (`RAPL-MACOS-READS-POWER-NOT-ENERGY`).
+/// Exact integer identity: `1 mW * 1 ms = 1 microjoule`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PowerSample {
+    /// Average power in milliwatts.
+    pub milliwatts: u64,
+    /// Sample interval duration in milliseconds.
+    pub interval_ms: u64,
+}
+
+impl PowerSample {
+    /// Exact integer energy integral over the interval in microjoules (`mW * ms = uJ`).
+    #[must_use]
+    pub const fn energy_microjoules(self) -> Option<u64> {
+        if self.interval_ms == 0 {
+            return None;
+        }
+        self.milliwatts.checked_mul(self.interval_ms)
+    }
+}
+
+/// Parse a macOS `powermetrics` text for `CPU Power: <N> mW` in exact integer milliwatts.
+///
+/// # Errors
+/// Returns [`RaplError::NotAvailable`] if no valid `CPU Power: <N> mW` line is present.
+pub fn parse_powermetrics_cpu_power_mw(text: &str) -> Result<u64, RaplError> {
+    for line in text.lines() {
+        let trimmed = line.trim();
+        if let Some(rest) = trimmed.strip_prefix("CPU Power:") {
+            let mut parts = rest.split_whitespace();
+            let Some(val_str) = parts.next() else {
+                continue;
+            };
+            let Some(unit) = parts.next() else {
+                continue;
+            };
+            if unit != "mW" {
+                continue;
+            }
+            if let Ok(mw) = val_str.parse::<u64>() {
+                return Ok(mw);
+            }
+        }
+    }
+    Err(RaplError::NotAvailable)
+}
+
+/// Integrate one or more `(powermetrics_text, interval_ms)` samples into exact integer microjoules
+/// (`mW * ms = uJ`, `RAPL-MACOS-READS-POWER-NOT-ENERGY`).
+///
+/// # Errors
+/// Returns [`RaplError::NotAvailable`] if `samples` is empty, any sample lacks a `CPU Power: <N> mW`
+/// line, any interval is zero, or the sum overflows `u64`.
+pub fn integrate_powermetrics_energy_uj(
+    samples: &[(&str, u64)],
+) -> Result<EnergyReading, RaplError> {
+    if samples.is_empty() {
+        return Err(RaplError::NotAvailable);
+    }
+    let mut total_uj: u64 = 0;
+    for &(text, interval_ms) in samples {
+        let milliwatts = parse_powermetrics_cpu_power_mw(text)?;
+        let sample = PowerSample {
+            milliwatts,
+            interval_ms,
+        };
+        let uj = sample.energy_microjoules().ok_or(RaplError::NotAvailable)?;
+        total_uj = total_uj.checked_add(uj).ok_or(RaplError::NotAvailable)?;
+    }
+    Ok(EnergyReading {
+        microjoules: total_uj,
+    })
+}
+
+/// macOS fallback: integrate one measured `powermetrics` interval (`1000 ms`) in exact integer microjoules.
 #[cfg(all(target_os = "macos", not(ucrs_skip_powermetrics)))]
 fn read_powermetrics_energy() -> Result<EnergyReading, RaplError> {
     use std::process::Command;
+    const SAMPLE_INTERVAL_MS: u64 = 1000;
     let output = Command::new("powermetrics")
-        .args(["--samplers", "cpu_power", "-i", "1", "-n", "1"])
+        .args(["--samplers", "cpu_power", "-i", "1000", "-n", "1"])
         .output()
         .map_err(RaplError::Io)?;
     if !output.status.success() {
         return Err(RaplError::NotAvailable);
     }
     let text = String::from_utf8_lossy(&output.stdout);
-    for line in text.lines() {
-        if let Some(rest) = line.strip_prefix("CPU Power: ") {
-            if let Some(mj) = rest.split_whitespace().next() {
-                if let Ok(millijoules) = mj.parse::<f64>() {
-                    let microjoules = (millijoules * 1_000.0).round() as u64;
-                    return Ok(EnergyReading { microjoules });
-                }
-            }
-        }
-    }
-    Err(RaplError::NotAvailable)
+    integrate_powermetrics_energy_uj(&[(&text, SAMPLE_INTERVAL_MS)])
 }
 
 /// Measure the energy cost of a closure.
