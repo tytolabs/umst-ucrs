@@ -97,6 +97,16 @@ impl UtcInstant {
         self.unix_ms
     }
 
+    /// Calendar `(year, month)` in UTC (`month` in `1..=12`), total for every `UtcInstant`
+    /// including instants before the Unix epoch (`unix_ms < 0`).
+    #[must_use]
+    pub const fn calendar_month_utc(self) -> (i64, u8) {
+        let secs = self.unix_ms.div_euclid(1_000);
+        let days = secs.div_euclid(86_400);
+        let (year, month, _day) = civil_from_days(days);
+        (year, month as u8)
+    }
+
     /// Read an RFC 3339 instant in UTC (`2026-10-20T14:13:36Z`, optionally with up to three fraction digits).
     ///
     /// # Errors

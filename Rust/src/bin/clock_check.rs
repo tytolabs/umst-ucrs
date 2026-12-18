@@ -16,7 +16,9 @@ use umst_ucrs::design_sheaf::{
     sealed_gluing_witness, sections_glue_checked, sections_glue_sealed, GluingVerdict,
     MarginRefusal, SheafGluingWitness, SheafSection,
 };
+use umst_ucrs::hlc::{receive, tick, Hlc, HlcRefusal, HlcSkewBound, NodeClockPosture};
 use umst_ucrs::observation::{StampTier, UcrsObservedAt};
+use umst_ucrs::stamp::UtcInstant;
 use umst_ucrs::stamped_interval::StampedInterval;
 
 fn flag<'a>(args: &'a [String], name: &str) -> Option<&'a str> {
@@ -82,6 +84,47 @@ fn main() -> ExitCode {
             }
             Err(e) => {
                 eprintln!("stamped_interval refused: {e:?}");
+                ExitCode::from(1)
+            }
+        };
+    }
+    if args.first().map(String::as_str) == Some("--hlc-probe") {
+        let Some((local_ms, remote_ms)) = pair(&args, "--local-ms", "--remote-ms") else {
+            eprintln!("usage: --hlc-probe --local-ms N --remote-ms N --bound-ms N");
+            return ExitCode::from(2);
+        };
+        let Some(bound_ms) = flag(&args, "--bound-ms").and_then(|s| s.parse::<u64>().ok()) else {
+            eprintln!("usage: --hlc-probe --bound-ms N");
+            return ExitCode::from(2);
+        };
+        let last = Hlc::new(local_ms, 0);
+        let Ok(t1) = tick(last, local_ms) else {
+            return ExitCode::from(1);
+        };
+        let mut posture = NodeClockPosture::new();
+        posture.record_offset("peer", remote_ms, local_ms);
+        return match receive(
+            t1,
+            Hlc::new(remote_ms, 0),
+            local_ms,
+            HlcSkewBound {
+                max_skew_ms: bound_ms,
+            },
+        ) {
+            Ok(merged) => {
+                let (yr, mo) = UtcInstant::from_unix_ms(merged.wall_ms).calendar_month_utc();
+                println!(
+                    "hlc={}:{} offset={:?} count={} empty={} month={yr:04}-{mo:02}",
+                    merged.wall_ms,
+                    merged.logical,
+                    posture.offset_ms("peer"),
+                    posture.len(),
+                    posture.is_empty()
+                );
+                ExitCode::SUCCESS
+            }
+            Err(e @ (HlcRefusal::ClockSkewBeyondBound { .. } | HlcRefusal::LogicalOverflow { .. })) => {
+                eprintln!("hlc refused: {e}");
                 ExitCode::from(1)
             }
         };
