@@ -108,6 +108,7 @@ pub fn agent_tick(
         decision.peer_id, record.bits_resolved, record.landauer_floor_j
     );
 
+    #[cfg(feature = "daemon")]
     crate::telemetry::record_sync_event(&record);
 
     Some(record)

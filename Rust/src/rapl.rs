@@ -232,6 +232,9 @@ impl SyncEnergyRecord {
 ///
 /// Called after each sync event when RAPL measurement is available (or simulated).
 pub fn export_sync_overhead(record: &SyncEnergyRecord) {
+    #[cfg(not(feature = "daemon"))]
+    let _ = record;
+    #[cfg(feature = "daemon")]
     if let Some(ratio) = record.overhead_ratio {
         if let Some(h) = crate::telemetry::SYNC_COST_RATIO.as_ref() {
             h.observe(ratio);

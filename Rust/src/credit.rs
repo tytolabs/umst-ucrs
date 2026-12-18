@@ -146,6 +146,7 @@ impl CreditLedger {
                                                          // Accuracy degrades
                 peer.accuracy_score *= 0.9;
                 if peer.sync_count > 5 && peer.accuracy_score < 0.5 {
+                    #[cfg(feature = "daemon")]
                     crate::telemetry::record_byzantine_detection();
                 }
             }

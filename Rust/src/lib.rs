@@ -20,6 +20,10 @@ pub mod decision_tree;
 pub mod design_sheaf;
 /// First Frugal Foundation Unit composed over UCRS (`FFU-1-CLOCK-UNIT`, `FFU-2-EVIDENCE-RETURN`).
 pub mod ffu_clock_unit;
+/// Two-unit frugal clock group (`FFU-3-TWO-UNIT-GROUP`).
+pub mod ffu_group;
+/// E1 network topology sweep comparing greedy vs random sync (`UCRS-TOPOLOGY-SWEEP-IN-RUST`).
+pub mod topology_sweep;
 pub use ffu_clock_unit::{
     ClockAction, ClockCandidate, ClockEvidence, ClockObservationRefusal, ClockOriginWireRef,
     ClockStepReceipt, ClockUnit, ClockUnitRefusal, OriginKind, SpineEvidenceLog,
@@ -55,6 +59,7 @@ pub mod shared_types;
 pub mod stamp;
 /// Monotone UCRS-stamped intervals with exact-rational `Δt` and phase-uncertainty enclosure.
 pub mod stamped_interval;
+#[cfg(feature = "daemon")]
 pub mod telemetry;
 /// AC21 — UARCS-004 policy-present deepen (`present_wired` false unless measured).
 pub mod uarcs_004_policy_present;

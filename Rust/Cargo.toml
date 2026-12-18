@@ -24,10 +24,19 @@ path = "src/lib.rs"
 [[bin]]
 name = "umst-ucrs"
 path = "src/main.rs"
+required-features = ["daemon"]
 
 [[bin]]
 name = "umst-ucrs-clock-check"
 path = "src/bin/clock_check.rs"
+
+[[bin]]
+name = "ffu_group_cli"
+path = "src/bin/ffu_group_cli.rs"
+
+[[bin]]
+name = "topology_sweep"
+path = "src/bin/topology_sweep.rs"
 
 [[bin]]
 name = "umst-ucrs-p2p"
@@ -43,11 +52,11 @@ foundations-ssot = []
 # A7-4 multi-information global coordination cost (`landauer_global`).
 a7-4 = []
 # Enable libp2p-backed P2P swarm (daemon only).
-p2p = ["dep:libp2p", "dep:futures"]
+p2p = ["dep:libp2p", "dep:futures", "dep:tokio"]
 # Expose Prometheus HTTP scrape endpoint (`:9090/metrics`).
-prometheus = []
-# Daemon profile: metrics server + async agent loop (implies prometheus).
-daemon = ["prometheus"]
+prometheus = ["dep:prometheus"]
+# Daemon profile: metrics server + async agent loop (implies prometheus and tokio).
+daemon = ["prometheus", "dep:tokio"]
 
 [dependencies]
 clap = { version = "4", features = ["derive"] }
@@ -57,14 +66,14 @@ pqcrypto-sphincsplus = "0.7.2"
 pqcrypto-traits = "0.3.5"
 sha3 = "0.10.8"
 thiserror = "2"
-tokio = { version = "1", features = ["full"] }
+tokio = { version = "1", features = ["full"], optional = true }
 futures = { version = "0.3", optional = true }
 libp2p = { version = "0.54", features = ["tcp", "noise", "yamux", "mdns", "gossipsub", "tokio", "macros"], optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tracing = "0.1"
 tracing-subscriber = "0.3"
-prometheus = { version = "0.14", default-features = false }  # text exposition only: no protobuf (RUSTSEC-2024-0437)
+prometheus = { version = "0.14", default-features = false, optional = true }  # text exposition only: no protobuf (RUSTSEC-2024-0437)
 # U1 — Clausius–Duhem SSOT (`clausius_duhem_admissible`); path pinned via `.umst-pins.toml` in CI.
 umst-math = { version = "0.1.0", path = "../../umst-manifold/umst-math" }
 [dev-dependencies]
