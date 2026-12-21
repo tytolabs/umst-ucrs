@@ -9,11 +9,16 @@ pinned_at = "2026-06-10T00:00:00Z"
 repo = "https://github.com/tytolabs/egoff"
 
 [umst-manifold]
-sha = "eb11f1e8a8203cf7f7d1ceb3ce1586070729f86c"
-pinned_at = "2026-06-27T20:15:00Z"
+sha = "57034c27bfbc5d07a99dcaf63eade9f57beb948a"
+pinned_at = "2026-12-21T14:43:00Z"
 repo = "https://github.com/tytolabs/umst-manifold"
 
 [umst-foundations]
 sha = "85bda074c1a34788f60210d09c15e22ac76b0e74"
 pinned_at = "2026-08-16T00:00:00Z"
 repo = "https://github.com/tytolabs/umst-foundations"
+
+[umst-formal]
+sha = "c745ef601fda75b34e5b8c0d7f569f83d704baae"
+pinned_at = "2026-12-21T14:43:00Z"
+repo = "https://github.com/tytolabs/umst-formal"

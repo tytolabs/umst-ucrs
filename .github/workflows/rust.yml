@@ -64,6 +64,19 @@ jobs:
             git -C umst-manifold checkout "$MANIFOLD_SHA"
           fi
           git -C umst-manifold merge-base --is-ancestor "$MANIFOLD_SHA" HEAD
+      - name: Clone public umst-formal for umst-math path dependency (pinned)
+        working-directory: ${{ github.workspace }}/..
+        run: |
+          set -euo pipefail
+          FM=$(python3 -c "import tomllib; print(tomllib.load(open('${{ github.workspace }}/.umst-pins.toml','rb'))['umst-formal']['sha'])")
+          if [ -d umst-formal/.git ]; then
+            git -C umst-formal fetch --depth 1 origin "$FM"
+            git -C umst-formal checkout "$FM"
+          else
+            git clone --depth 1 https://github.com/tytolabs/umst-formal.git umst-formal
+            git -C umst-formal fetch --depth 1 origin "$FM"
+            git -C umst-formal checkout "$FM"
+          fi
       - uses: dtolnay/rust-toolchain@3c5f7ea28cd621ae0bf5283f0e981fb97b8a7af9 # master
         with:
           toolchain: 1.88.0
