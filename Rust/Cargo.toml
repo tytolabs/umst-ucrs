@@ -11,7 +11,7 @@ authors = [
 description = "P2P thermodynamic clock synchronization daemon with Landauer-optimal credit system"
 # UCRS-URGE-GOSSIP-COMPOSE cycle fence: umst-urge path-depends on umst-ucrs;
 # reverse compose is census/citation in gossip_mesh_census.rs — no umst-urge dep here.
-license = "MIT"
+license = "AGPL-3.0-or-later"
 repository = "https://github.com/tytolabs/umst-ucrs"
 
 # Not a nested `[workspace]` — tyto-workspace root does not list this crate as a member.
