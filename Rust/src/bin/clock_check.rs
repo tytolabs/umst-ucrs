@@ -123,7 +123,9 @@ fn main() -> ExitCode {
                 );
                 ExitCode::SUCCESS
             }
-            Err(e @ (HlcRefusal::ClockSkewBeyondBound { .. } | HlcRefusal::LogicalOverflow { .. })) => {
+            Err(
+                e @ (HlcRefusal::ClockSkewBeyondBound { .. } | HlcRefusal::LogicalOverflow { .. }),
+            ) => {
                 eprintln!("hlc refused: {e}");
                 ExitCode::from(1)
             }

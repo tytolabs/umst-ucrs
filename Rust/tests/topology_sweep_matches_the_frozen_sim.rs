@@ -3,9 +3,7 @@
 
 //! Topology sweep matches the frozen sim (`UCRS-TOPOLOGY-SWEEP-IN-RUST`).
 
-use umst_ucrs::topology_sweep::{
-    run_topology_sweep, TopologySweepConfig, TopologySweepRefusal,
-};
+use umst_ucrs::topology_sweep::{run_topology_sweep, TopologySweepConfig, TopologySweepRefusal};
 
 #[test]
 fn greedy_sync_strictly_beats_random_on_total_landauer_cost() {

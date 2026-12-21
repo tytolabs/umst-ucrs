@@ -21,7 +21,11 @@ fn arb_carrier() -> impl Strategy<Value = Carrier> {
 }
 
 fn arb_link_with_endpoints(from: String, to: String) -> impl Strategy<Value = Link> {
-    (arb_carrier(), prop_oneof![Just("home-lan"), Just("wg-mesh"), Just("guest-wifi")], 1u64..100u64)
+    (
+        arb_carrier(),
+        prop_oneof![Just("home-lan"), Just("wg-mesh"), Just("guest-wifi")],
+        1u64..100u64,
+    )
         .prop_map(move |(carrier, net, cost)| Link {
             from: from.clone(),
             to: to.clone(),
@@ -74,7 +78,9 @@ fn wifi_unknown_network_refused_until_admitted_and_route_fails_over() {
 
     let mut home = BTreeSet::new();
     home.insert(NetworkId("home-lan".to_string()));
-    let roster = NetworkRoster { home_networks: home };
+    let roster = NetworkRoster {
+        home_networks: home,
+    };
 
     let wifi_unknown = Link {
         from: "node-0".to_string(),

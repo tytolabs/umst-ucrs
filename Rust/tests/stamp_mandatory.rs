@@ -16,7 +16,8 @@ fn wall_plus_seq_without_sequence_refuses_to_deserialize() {
         "WallPlusSeq without ucrs_seq must not deserialize"
     );
 
-    let valid = r#"{"stamp_tier":"WallPlusSeq","ucrs_seq":42,"observed_at_wall":"2026-10-20T08:00:00Z"}"#;
+    let valid =
+        r#"{"stamp_tier":"WallPlusSeq","ucrs_seq":42,"observed_at_wall":"2026-10-20T08:00:00Z"}"#;
     let parsed: Stamp = serde_json::from_str(valid).expect("valid WallPlusSeq");
     assert_eq!(parsed.ucrs_seq(), Some(42));
 }
@@ -83,7 +84,10 @@ fn temporal_witness_from_config_emits_monotonic_stamps_and_refuses_bad_config() 
         temperature_lo_k: 310_i32.into(),
         temperature_hi_k: 290_i32.into(),
     };
-    assert!(matches!(bad_temp.checked(), Err(StampRefusal::Temperature { .. })));
+    assert!(matches!(
+        bad_temp.checked(),
+        Err(StampRefusal::Temperature { .. })
+    ));
 
     let good = TemporalConfig {
         peer_id: 7,

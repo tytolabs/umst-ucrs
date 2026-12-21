@@ -39,18 +39,14 @@ fn spine(vertebrae: Vec<Vertebra>) -> Spine {
 fn formwork_strike_with_negative_margin_is_refused_and_non_negative_margin_glues() {
     let refused = spine(vec![vertebra(SpineTime::origin(), true, -0.25)]);
     assert!(!spine_admissible_under_gluing(&refused));
-    assert!(
-        !DesignSheafOverSpine::<()>::from_spine(&refused)
-            .gluing
-            .sections_glue()
-    );
+    assert!(!DesignSheafOverSpine::<()>::from_spine(&refused)
+        .gluing
+        .sections_glue());
     let glued = spine(vec![vertebra(SpineTime::origin(), true, 0.25)]);
     assert!(spine_admissible_under_gluing(&glued));
-    assert!(
-        DesignSheafOverSpine::<()>::from_spine(&glued)
-            .gluing
-            .sections_glue()
-    );
+    assert!(DesignSheafOverSpine::<()>::from_spine(&glued)
+        .gluing
+        .sections_glue());
 }
 
 #[test]

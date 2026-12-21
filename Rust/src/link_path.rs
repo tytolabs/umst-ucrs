@@ -133,7 +133,9 @@ impl Path {
 
     #[must_use]
     pub fn total_cost(&self) -> u64 {
-        self.links.iter().fold(0u64, |acc, l| acc.saturating_add(l.cost))
+        self.links
+            .iter()
+            .fold(0u64, |acc, l| acc.saturating_add(l.cost))
     }
 
     /// Canonical node sequence `[start, n1, ..., end]`.
@@ -186,8 +188,13 @@ impl OperatorAdmission {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PathRefusal {
     EmptyChain,
-    Discontiguous { at: String },
-    LinkNotAdmitted { link: Link, network: NetworkId },
+    Discontiguous {
+        at: String,
+    },
+    LinkNotAdmitted {
+        link: Link,
+        network: NetworkId,
+    },
     NoAdmissiblePath {
         from: String,
         to: String,
@@ -201,10 +208,18 @@ impl fmt::Display for PathRefusal {
             Self::EmptyChain => write!(f, "EmptyChain"),
             Self::Discontiguous { at } => write!(f, "Discontiguous {{ at: {at} }}"),
             Self::LinkNotAdmitted { link, network } => {
-                write!(f, "LinkNotAdmitted {{ from: {}, to: {}, network: {} }}", link.from, link.to, network.0)
+                write!(
+                    f,
+                    "LinkNotAdmitted {{ from: {}, to: {}, network: {} }}",
+                    link.from, link.to, network.0
+                )
             }
             Self::NoAdmissiblePath { from, to, tried } => {
-                write!(f, "NoAdmissiblePath {{ from: {from}, to: {to}, tried: {} }}", tried.len())
+                write!(
+                    f,
+                    "NoAdmissiblePath {{ from: {from}, to: {to}, tried: {} }}",
+                    tried.len()
+                )
             }
         }
     }
@@ -242,8 +257,7 @@ pub fn link_admissible(
     roster: &NetworkRoster,
     admissions: &[OperatorAdmission],
 ) -> Result<(), PathRefusal> {
-    if roster.home_networks.contains(&link.network)
-        || admissions.iter().any(|adm| adm.admits(link))
+    if roster.home_networks.contains(&link.network) || admissions.iter().any(|adm| adm.admits(link))
     {
         Ok(())
     } else {

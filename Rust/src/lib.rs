@@ -44,12 +44,12 @@ pub use gossip_mesh_census::{
     UcrsUrgeGossipComposeProbe, UrgeHistoryMeshConsumer,
 };
 pub mod landauer;
-pub mod link_path;
 /// LIB-ADOPT-A-LANDAUER — UCRS pattern SSOT adoption witness (P1542 B4).
 pub mod landauer_adopt;
 #[cfg(feature = "a7-4")]
 /// A7-4 global multi-information Landauer cost (feature-gated).
 pub mod landauer_global;
+pub mod link_path;
 /// Immutable observation stamps for durable agent logs (`UcrsObservedAt`, `TemporalWitness`).
 pub mod observation;
 /// P2P gossip types + gate-guarded sync hook (no libp2p in default builds).

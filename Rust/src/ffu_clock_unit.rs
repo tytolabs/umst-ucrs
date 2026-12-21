@@ -326,7 +326,10 @@ impl ClockCandidate {
     #[inline]
     #[must_use]
     pub fn cand_energy(&self) -> f64 {
-        add_up(add_up(self.target_desync_j, self.device_cost_j), self.body_cost_j)
+        add_up(
+            add_up(self.target_desync_j, self.device_cost_j),
+            self.body_cost_j,
+        )
     }
 
     /// Validate that all energy rails are finite, non-negative, and respect the Landauer floor.
