@@ -17,13 +17,21 @@ jobs:
   w63-public-sibling-boundary:
     name: W-63 public sibling boundary (honest)
     runs-on: ubuntu-latest
+    outputs:
+      foundations: ${{ steps.probe.outputs.foundations }}
     steps:
       - uses: actions/checkout@v4 # v4
-      - name: Document private sibling fence (no credentials on public runners)
+      - name: Probe private sibling fence (no credentials on public runners)
+        id: probe
         run: |
           set -euo pipefail
           test -f .github/scripts/checkout-umst-siblings.sh
-          echo "OK: public CI names W-63 when umst-foundations is private."
+          if git ls-remote --exit-code "https://github.com/tytolabs/umst-foundations.git" HEAD >/dev/null 2>&1; then
+            echo "foundations=public" >> "$GITHUB_OUTPUT"
+          else
+            echo "foundations=private" >> "$GITHUB_OUTPUT"
+            echo "::notice::W-63: foundations-ssot job skipped on public runner until public release ladder opens the sibling."
+          fi
 
   rust-public:
     name: Rust public (fmt, clippy, test)
@@ -74,8 +82,10 @@ jobs:
         run: cargo test --locked --no-default-features --features p2p
 
   rust-foundations:
-    name: Rust (foundations SSOT, optional)
+    name: Rust (foundations SSOT, gated on public sibling)
     runs-on: ubuntu-latest
+    needs: w63-public-sibling-boundary
+    if: needs.w63-public-sibling-boundary.outputs.foundations == 'public'
     continue-on-error: true
     defaults:
       run:
